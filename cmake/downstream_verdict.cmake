@@ -50,7 +50,7 @@ if(NOT API_URL)
     set(API_URL "https://api.github.com")
 endif()
 cmake_path(GET OWNER_URL FILENAME owner)
-# IFE builds with Clang everywhere: Ninja with clang++, and on Windows the default Visual Studio
+# Without -DGENERATOR, IFE builds with Clang: Ninja with clang++, and on Windows the default Visual Studio
 # generator with its ClangCL toolset. Iris-Slide builds with Ninja and the compiler its vcpkg
 # ports are built with.
 if(NOT GENERATOR)

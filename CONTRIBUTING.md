@@ -31,7 +31,8 @@ the top-level project, so the first build above runs it too.
 
 1. **Every header compiles alone.** Each header includes what it uses and nothing it does not.
    `cmake/standalone_headers.cmake` globs `include/*.hpp` and `priv/*.hpp` and compiles each one
-   alone and all of them together, on Linux, macOS and Windows with Clang; a new header is
+   alone and all of them together, on Linux, macOS and Windows with Clang, on Linux with GCC and
+   on Windows with MSVC's `cl`; a new header is
    checked without editing it. The two headers it excludes, `priv/IrisCorePython.hpp` and
    `priv/IrisCoreVulkan.hpp`, leave the repository in Narrow_3.
 2. **No macros for constants, types or functions.** `constexpr`, `inline` functions, scoped
