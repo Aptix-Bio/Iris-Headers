@@ -64,6 +64,8 @@ enum class SlideError : std::uint32_t {
     REMOTE_RANGES_UNSUPPORTED,      ///< the host does not serve ranged reads
     REMOTE_FETCH_FAILED,            ///< the hosted file's blocks could not be fetched
     REMOTE_VALIDATION_FAILED,       ///< a hosted file's block failed validation
+    // RTM Format_09
+    TILE_UNREADABLE,                ///< a tile could not be read or decoded; the message says which and why
 };
 /**
  * @brief Compression Context used for performing CPU/GPU image codec implementations

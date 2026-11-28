@@ -571,6 +571,15 @@ TEST_CASE("File vocabulary: the IrisSlide names alias the Iris types of IrisFile
     STATIC_CHECK(std::is_same_v<decltype(IrisSlide::ORIENTATION_90), Iris::ImageOrientation>);
 }
 
+TEST_CASE("SlideError: a tile that cannot be read has a code, after the codes already there", "[Format_09]") {
+    // Appended, so no code a caller already compares with changes its value (SlideTileError_5.8).
+    static_assert(static_cast<std::uint32_t>(IrisSlide::SlideError::FILE_NOT_OPENED) == 0);
+    static_assert(static_cast<std::uint32_t>(IrisSlide::SlideError::TILE_UNREADABLE) ==
+                  static_cast<std::uint32_t>(IrisSlide::SlideError::REMOTE_VALIDATION_FAILED) + 1);
+    const Iris::Result result = Iris::Result::failure(Iris::Domain::IRIS_SLIDE, IrisSlide::SlideError::TILE_UNREADABLE, "layer 0, tile 9");
+    CHECK(result.code_as<IrisSlide::SlideError>() == IrisSlide::SlideError::TILE_UNREADABLE);
+}
+
 TEST_CASE("File vocabulary: enumerator values and on-disk widths are unchanged by the move", "[Format_08]") {
     // IFE spec/ife_constants.json: tile_encodings, metadata_formats and image_encodings are
     // one byte on disk, the orientation a half-precision float in two bytes, offsets and sizes
