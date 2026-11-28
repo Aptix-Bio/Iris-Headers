@@ -545,7 +545,9 @@ struct IRIS_EXPORT Extent {
  * @brief Image channel byte order in little-endian format
  * 
  * Assign this format to match the image source bits per
- * pixel and bit-ordering. 
+ * pixel and bit-ordering. FORMAT_ASTC_4X4 and FORMAT_BC7 are
+ * GPU block layouts of 16 bytes for each 4 x 4 pixels, which a
+ * reader produces when it transcodes a block-compressed tile.
  */
 enum IRIS_EXPORT Format : uint8_t {
     /// @brief Invalid format indicating a format was not selected
@@ -558,6 +560,13 @@ enum IRIS_EXPORT Format : uint8_t {
     FORMAT_B8G8R8A8     = 3,
     /// @brief 8-bit red, 8-bit green, 8-bit blue, 8-bit alpha
     FORMAT_R8G8B8A8     = 4,
+    // RTM Format_10
+    /// @brief ASTC LDR 4x4 blocks, 16 bytes for 4 x 4 pixels: the layout a reader produces when it
+    /// transcodes a UASTC or XUASTC tile to ASTC (IFE pixel_formats 1.1)
+    FORMAT_ASTC_4X4     = 5,
+    /// @brief BC7 blocks, 16 bytes for 4 x 4 pixels: the layout a reader produces when it transcodes
+    /// a UASTC or XUASTC tile to BC7 (IFE pixel_formats 1.1)
+    FORMAT_BC7          = 6,
 };
 /**
  * @brief Information to open a slide file located on a local volume.

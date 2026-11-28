@@ -617,3 +617,11 @@ TEST_CASE("File vocabulary: enumerator values and on-disk widths are unchanged b
     CHECK(info.encoding == Iris::IMAGE_ENCODING_UNDEFINED);
     CHECK(info.orientation == Iris::ORIENTATION_0);
 }
+
+TEST_CASE("Format: the GPU block layouts a tile transcodes to follow the pixel layouts, each keeping its value", "[Format_10]") {
+    // Equal to IFE's pixel_formats 1.1 group, which IFE's build asserts value for value.
+    static_assert(static_cast<std::uint8_t>(Iris::FORMAT_R8G8B8A8) == 4);
+    static_assert(static_cast<std::uint8_t>(Iris::FORMAT_ASTC_4X4) == 5);
+    static_assert(static_cast<std::uint8_t>(Iris::FORMAT_BC7) == 6);
+    CHECK(Iris::FORMAT_ASTC_4X4 != Iris::FORMAT_BC7);
+}
