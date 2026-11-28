@@ -10,8 +10,7 @@
 # when it has one (a coordinated change), else from main, and then from main
 # as well, so a change green only on a paired branch fails before it merges
 # (ReviewBot_1.5, after every consumer cell failed on main on 2026-11-24). No secret is used here; the
-# consumers' own CI is triggered only when a pull request merges
-# (trigger-downstream.yml).
+# consumers' own CI is started by no workflow (TriggerDownstreamQuestion_17).
 #
 # BlacksmithRunners_1.4: every job runs on a Blacksmith runner (decided
 # 2026-11-24, when GitHub-hosted jobs stopped starting over billing) at the
@@ -21,6 +20,10 @@
 # (7 GB; public beta, Visual Studio Build Tools 2022 with the ClangCL
 # toolset), macOS on blacksmith-6vcpu-macos-15 (Apple M4, GitHub's macos-15
 # image). cmake/check_runner_labels.cmake fails on any other label.
+#
+# RTM SafetyNet_02 (TriggerDownstreamRetired_1.6): the gcc and cl cells. The Windows label's image
+# carries MSVC 19.44 for the default Visual Studio generator (Iris-File-Extension's MSVC job,
+# run 46095779067, read 2026-11-28).
 name: downstream
 
 on:
@@ -54,7 +57,7 @@ jobs:
         run: cmake -P cmake/check_review_configuration.cmake
 
   standalone-headers:
-    name: Headers compile alone (${{ matrix.os }})
+    name: Headers compile alone (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -63,11 +66,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: blacksmith-2vcpu-ubuntu-2404, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
-          - { os: blacksmith-6vcpu-macos-15, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
-          # The default Visual Studio generator with its ClangCL toolset, the Windows compiler the Iris
-          # consumers build with.
-          - { os: blacksmith-2vcpu-windows-2025, configure: "-T ClangCL" }
+          - { os: blacksmith-2vcpu-ubuntu-2404, compiler: clang, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
+          - { os: blacksmith-2vcpu-ubuntu-2404, compiler: gcc, configure: "-G Ninja -DCMAKE_CXX_COMPILER=g++" }
+          - { os: blacksmith-6vcpu-macos-15, compiler: clang, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
+          # The default Visual Studio generator, with its ClangCL toolset and with MSVC's cl, the two
+          # Windows compilers users build the consumers with (TriggerDownstreamRetired_1.6).
+          - { os: blacksmith-2vcpu-windows-2025, compiler: clang-cl, configure: "-T ClangCL" }
+          - { os: blacksmith-2vcpu-windows-2025, compiler: cl, configure: "-A x64" }
     defaults:
       run:
         shell: bash
@@ -78,7 +83,7 @@ jobs:
       - name: Install Ninja (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ninja-build
-      - name: Build the standalone-header check with Clang
+      - name: Build the standalone-header check
         env:
           CONFIGURE: ${{ matrix.configure }}
         run: |
@@ -87,7 +92,7 @@ jobs:
           cmake --build build --config Release
 
   type-tests:
-    name: Type tests (${{ matrix.os }})
+    name: Type tests (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -96,10 +101,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: blacksmith-2vcpu-ubuntu-2404, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
-          - { os: blacksmith-6vcpu-macos-15, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
+          - { os: blacksmith-2vcpu-ubuntu-2404, compiler: clang, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
+          - { os: blacksmith-2vcpu-ubuntu-2404, compiler: gcc, configure: "-G Ninja -DCMAKE_CXX_COMPILER=g++" }
+          - { os: blacksmith-6vcpu-macos-15, compiler: clang, configure: "-G Ninja -DCMAKE_CXX_COMPILER=clang++" }
           # The first build of MemoryArena's Windows path (WindowsPaths_4.7).
-          - { os: blacksmith-2vcpu-windows-2025, configure: "-T ClangCL" }
+          - { os: blacksmith-2vcpu-windows-2025, compiler: clang-cl, configure: "-T ClangCL" }
+          - { os: blacksmith-2vcpu-windows-2025, compiler: cl, configure: "-A x64" }
     defaults:
       run:
         shell: bash
@@ -120,7 +127,7 @@ jobs:
           ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
   consumer:
-    name: ${{ matrix.consumer }} (${{ matrix.os }})
+    name: ${{ matrix.consumer }} (${{ matrix.os }}, ${{ matrix.compiler }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions:
@@ -130,19 +137,24 @@ jobs:
       matrix:
         include:
           # IFE: self-contained and fast; Windows is where macro collisions bite.
-          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-ubuntu-2404, test: true,
-              options: "-DIFE_BUILD_TESTS=ON" }
-          - { consumer: Iris-File-Extension, os: blacksmith-6vcpu-macos-15, test: true,
-              options: "-DIFE_BUILD_TESTS=ON" }
-          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-windows-2025, test: true,
-              options: "-DIFE_BUILD_TESTS=ON" }
+          # An empty generator is the verdict script's default for the cell.
+          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-ubuntu-2404, compiler: clang, test: true,
+              generator: "", options: "-DIFE_BUILD_TESTS=ON" }
+          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-ubuntu-2404, compiler: gcc, test: true,
+              generator: "-G;Ninja;-DCMAKE_CXX_COMPILER=g++", options: "-DIFE_BUILD_TESTS=ON" }
+          - { consumer: Iris-File-Extension, os: blacksmith-6vcpu-macos-15, compiler: clang, test: true,
+              generator: "", options: "-DIFE_BUILD_TESTS=ON" }
+          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-windows-2025, compiler: clang-cl, test: true,
+              generator: "", options: "-DIFE_BUILD_TESTS=ON" }
+          - { consumer: Iris-File-Extension, os: blacksmith-2vcpu-windows-2025, compiler: cl, test: true,
+              generator: "-A;x64", options: "-DIFE_BUILD_TESTS=ON" }
           # Iris-Slide: decoder only, a build check; the encoder pulls OpenSlide
           # and libdicom. Its dependencies come from its vcpkg.json; this change
           # and its IFE reach it as overlay ports (cmake/downstream_verdict.cmake).
-          - { consumer: Iris-Slide, os: blacksmith-2vcpu-ubuntu-2404, test: false,
-              options: "-DIRIS_BUILD_ENCODER=OFF;-DIRIS_USE_OPENSLIDE=OFF;-DIRIS_BUILD_PYTHON=OFF" }
-          - { consumer: Iris-Slide, os: blacksmith-6vcpu-macos-15, test: false,
-              options: "-DIRIS_BUILD_ENCODER=OFF;-DIRIS_USE_OPENSLIDE=OFF;-DIRIS_BUILD_PYTHON=OFF" }
+          - { consumer: Iris-Slide, os: blacksmith-2vcpu-ubuntu-2404, compiler: default, test: false,
+              generator: "", options: "-DIRIS_BUILD_ENCODER=OFF;-DIRIS_USE_OPENSLIDE=OFF;-DIRIS_BUILD_PYTHON=OFF" }
+          - { consumer: Iris-Slide, os: blacksmith-6vcpu-macos-15, compiler: default, test: false,
+              generator: "", options: "-DIRIS_BUILD_ENCODER=OFF;-DIRIS_USE_OPENSLIDE=OFF;-DIRIS_BUILD_PYTHON=OFF" }
     defaults:
       run:
         shell: bash
@@ -166,6 +178,11 @@ jobs:
       - name: Install Meson (macOS)
         if: runner.os == 'macOS'
         run: brew install meson
+      # IFE's README test runs cl itself, which finds the standard headers through INCLUDE; the
+      # Windows runner does not set it.
+      - name: The compiler's environment (MSVC)
+        if: matrix.compiler == 'cl'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       # The verdict, in one CMake script for both consumers: each consumer (and Iris-Slide's IFE)
       # is cloned at its paired branch, else main; when a paired branch was used and the change
       # is green on it, the consumer's main is built too, so a change that breaks main on merge
@@ -175,7 +192,8 @@ jobs:
         env:
           CONSUMER: ${{ matrix.consumer }}
           OPTIONS: ${{ matrix.options }}
+          GENERATOR: ${{ matrix.generator }}
           RUN_TESTS: ${{ matrix.test }}
           HEAD_REF: ${{ github.head_ref }}
           GH_TOKEN: ${{ github.token }}
-        run: cmake -DCONSUMER="$CONSUMER" -DCHANGE=change -DBASE=base -DOPTIONS="$OPTIONS" -DTEST="$RUN_TESTS" -P change/cmake/downstream_verdict.cmake
+        run: cmake -DCONSUMER="$CONSUMER" -DCHANGE=change -DBASE=base -DOPTIONS="$OPTIONS" -DGENERATOR="$GENERATOR" -DTEST="$RUN_TESTS" -P change/cmake/downstream_verdict.cmake
