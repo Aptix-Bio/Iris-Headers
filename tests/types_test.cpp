@@ -538,14 +538,28 @@ TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named d
     CHECK(progress.state == IrisSlide::EncoderState::READY);
 }
 
-TEST_CASE("Encoding matches IFE's tile_encodings value for value: UASTC holds 4 and XUASTC 5, and the cache keeps LZ and no compression at 4 and 5", "[Encoding]") {
-    // IFE spec/ife_constants.json, tile_encodings 1.1: UASTC 4, XUASTC 5, the
-    // GPU block-compressed encodings (decided 2026-11-25). CacheEncoding does
-    // not mirror them: its LZ and no-compression members already hold 4 and 5,
-    // and a UASTC or XUASTC cache value equal to its tile value would renumber
-    // both under Iris-Slide's cache.
-    STATIC_CHECK(IrisSlide::TILE_ENCODING_UASTC == 4);
-    STATIC_CHECK(IrisSlide::TILE_ENCODING_XUASTC == 5);
+// Whether an encoding enumeration declares the GPU block encodings, which a
+// requires-expression on the enumeration's type can ask without naming a
+// missing enumerator outside it.
+template <typename E>
+concept declares_uastc = requires { E::TILE_ENCODING_UASTC; };
+template <typename E>
+concept declares_xuastc = requires { E::TILE_ENCODING_XUASTC; };
+template <typename E>
+concept declares_av1 = requires { E::TILE_ENCODING_AV1; };
+
+TEST_CASE("Encoding matches IFE's tile_encodings value for value: 4 and 5 are undefined, and the cache keeps LZ and no compression at 4 and 5", "[Encoding][Format_08]") {
+    // BlockEncodingsRemoved_5.11 (decided 2026-11-28): no file stores a GPU
+    // block encoding, since neither UASTC nor XUASTC reaches JPEG's size at
+    // the same quality on tissue, so IFE's tile_encodings leaves 4 and 5
+    // undefined, as 0 is, and Iris::Encoding declares neither. Iris-Slide's
+    // cache keeps its LZ and no-compression members at 4 and 5.
+    STATIC_CHECK_FALSE(declares_uastc<Iris::Encoding>);
+    STATIC_CHECK_FALSE(declares_xuastc<Iris::Encoding>);
+    // The probes' positive control: the same requires-expression finds AV1,
+    // which Iris::Encoding declares, so a probe that could never succeed would
+    // fail here instead of passing the two checks above.
+    STATIC_CHECK(declares_av1<Iris::Encoding>);
     STATIC_CHECK(static_cast<int>(IrisSlide::CACHE_ENCODING_LZ) == 4);
     STATIC_CHECK(static_cast<int>(IrisSlide::CACHE_ENCODING_NO_COMPRESSION) == 5);
 }
@@ -594,8 +608,6 @@ TEST_CASE("File vocabulary: enumerator values and on-disk widths are unchanged b
     STATIC_CHECK(Iris::TILE_ENCODING_IRIS == 1);
     STATIC_CHECK(Iris::TILE_ENCODING_JPEG == 2);
     STATIC_CHECK(Iris::TILE_ENCODING_AV1 == 3);
-    STATIC_CHECK(Iris::TILE_ENCODING_UASTC == 4);
-    STATIC_CHECK(Iris::TILE_ENCODING_XUASTC == 5);
     STATIC_CHECK(Iris::TILE_ENCODING_DEFAULT == Iris::TILE_ENCODING_JPEG);
     STATIC_CHECK(Iris::METADATA_UNDEFINED == 0);
     STATIC_CHECK(Iris::METADATA_I2S == 1);

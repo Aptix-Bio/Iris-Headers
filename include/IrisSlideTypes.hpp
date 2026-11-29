@@ -184,8 +184,6 @@ enum IRIS_EXPORT CacheEncoding : uint8_t {
     CACHE_ENCODING_IRIS                     = TILE_ENCODING_IRIS,
     CACHE_ENCODING_JPEG                     = TILE_ENCODING_JPEG,
     CACHE_ENCODING_AV1                      = TILE_ENCODING_AV1,
-    // Cache values stop mirroring tile values here: LZ and no compression hold
-    // 4 and 5, which TILE_ENCODING_UASTC and TILE_ENCODING_XUASTC also hold.
     CACHE_ENCODING_LZ,
     CACHE_ENCODING_NO_COMPRESSION
 };
