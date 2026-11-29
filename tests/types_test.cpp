@@ -548,12 +548,12 @@ concept declares_xuastc = requires { E::TILE_ENCODING_XUASTC; };
 template <typename E>
 concept declares_av1 = requires { E::TILE_ENCODING_AV1; };
 
-TEST_CASE("Encoding matches IFE's tile_encodings value for value: 4 and 5 are unassigned, and the cache keeps LZ and no compression at 4 and 5", "[Encoding][Format_08]") {
+TEST_CASE("Encoding matches IFE's tile_encodings value for value: 4 and 5 are undefined, and the cache keeps LZ and no compression at 4 and 5", "[Encoding][Format_08]") {
     // BlockEncodingsRemoved_5.11 (decided 2026-11-28): no file stores a GPU
     // block encoding, since neither UASTC nor XUASTC reaches JPEG's size at
     // the same quality on tissue, so IFE's tile_encodings leaves 4 and 5
-    // unassigned and Iris::Encoding declares neither. Iris-Slide's cache keeps
-    // its LZ and no-compression members at 4 and 5.
+    // undefined, as 0 is, and Iris::Encoding declares neither. Iris-Slide's
+    // cache keeps its LZ and no-compression members at 4 and 5.
     STATIC_CHECK_FALSE(declares_uastc<Iris::Encoding>);
     STATIC_CHECK_FALSE(declares_xuastc<Iris::Encoding>);
     // The probes' positive control: the same requires-expression finds AV1,
