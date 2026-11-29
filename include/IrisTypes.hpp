@@ -529,17 +529,19 @@ struct IRIS_EXPORT LayerExtent {
 };
 using LayerExtents = std::vector<LayerExtent>;
 /**
- * @brief The extent, in pixels, of a whole side image file. 
- * 
- * These are in terms of the initial layer presented (most zoomed out layer).
+ * @brief The extent, in pixels, of a whole slide image file.
+ *
+ * Width and height are the slide's size at its highest-resolution layer, as the Iris File
+ * Extension defines TILE_TABLE.X_EXTENT and Y_EXTENT (decided 2026-11-29); each layer's tiles,
+ * scale and downsample are in `layers`, lowest resolution first.
  */
 struct IRIS_EXPORT Extent {
-    /// @brief Top (lowest power) layer width extent in screen pixels
-    uint32_t            width       = 1; 
-    /// @brief Top (lowest power) layer height in screen pixels
-    uint32_t            height      = 1; 
-    /// @brief Slide objective layer extent list
-    LayerExtents        layers; 
+    /// @brief Width of the slide in pixels at its highest-resolution layer
+    uint32_t            width       = 1;
+    /// @brief Height of the slide in pixels at its highest-resolution layer
+    uint32_t            height      = 1;
+    /// @brief Slide objective layer extent list, lowest resolution first
+    LayerExtents        layers;
 };
 /**
  * @brief Image channel byte order in little-endian format
