@@ -69,7 +69,7 @@ and releases them by tag, without breaking a consumer at any step.
 | **Inconsistent naming and guards.** `Create_strong_buffer`, `Wrap_weak_buffer_fom_data` (sic) beside snake_case; guards `IrisQueueV2_h`, `IrisBuffer_hpp` | `include/IrisCore.hpp:159–250`; the maintainer's working notes | The family style guide: `snake_case` functions |
 | **No releases, two homes.** No tags; `IrisDigitalPathology/Iris-Headers` (the canonical repository, `5e91221`) and `ryanlandvater/Iris-Headers` (the development fork, 7 commits ahead) diverge; consumers fetch `main` | `git tag` empty; `cmake/dependencies.cmake` header ("track their owner's tips"); IFE `CMakeLists.txt:84–120` | A consumer cannot pin a release; one consumer pins the fork's commit today |
 | **No CI.** Nothing compiles these headers, alone or against a consumer | the downstream-drift sketch in the maintainer's working notes | Every change below needs a safety net first |
-| **Open format facts from IFE 1.1** (from IFE's notes to this repository, a working file kept outside it; each fact is restated here). `LayerExtent::zPlanes`, `Metadata::micronsPerPlane`, the clinical metadata range, and the `UASTC`, `XUASTC`, `AV1` encodings | IFE's notes to this repository, item 1–3 | Parked as workarounds in IFE |
+| **Open format facts from IFE 1.1** (from IFE's notes to this repository, a working file kept outside it; each fact is restated here). `LayerExtent::zPlanes`, `Metadata::micronsPerPlane`, the clinical metadata range, and the `AV1` encoding (`UASTC` and `XUASTC` retired 2026-11-28, TileEncodingBlocksQuestion_8) | IFE's notes to this repository, item 1–3 | Parked as workarounds in IFE |
 
 Who includes what, today:
 
