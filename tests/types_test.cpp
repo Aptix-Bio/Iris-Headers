@@ -470,11 +470,27 @@ TEST_CASE("Async pool: terminate frees the tasks it did not run and settles thei
     pool.wait_until_complete();  // returns at once: nothing is pending
 }
 
-TEST_CASE("MemoryArena: the default capacity is the most a 32-bit size_t holds, so no build reads it as zero", "[Memory]") {
+TEST_CASE("MemoryArena: the default capacity is the most a 32-bit size_t holds, so no build reads it as zero", "[Memory][Arena_06]") {
     // ArenaCapacityFitsSizeT_8.6: a default past the most a 32-bit size_t holds
     // is 0 in a wasm32 build, which create_memory refuses as "capacity is zero".
     const Iris::MemoryCreateInfo info;
     CHECK(static_cast<std::uint64_t>(info.capacity) == std::numeric_limits<std::uint32_t>::max());
+}
+
+TEST_CASE("MemoryArena: create_memory takes the default capacity, a size no multiple of the page, and reserves at least it", "[Memory][Arena_06]") {
+    // ArenaCapacityFitsSizeT_8.6: the default, 0xFFFFFFFF, is one byte short of
+    // a page multiple; an anonymous arena of it is made, its range reserved
+    // and not charged (MAP_NORESERVE, SEC_RESERVE), and its first page writable.
+    Iris::Memory arena;
+    const Iris::MemoryCreateInfo info;
+    const Iris::Result made = Iris::create_memory(info, arena);
+    INFO(made.message);
+    REQUIRE(made.succeeded());
+    REQUIRE(static_cast<bool>(arena));
+    CHECK(arena.capacity() >= info.capacity);
+    arena.commit(0, 4096);
+    arena.base()[0] = 0x5A;
+    CHECK(arena.base()[0] == 0x5A);
 }
 
 TEST_CASE("MemoryArena: an anonymous arena reserves its capacity and commits writable pages", "[Memory]") {

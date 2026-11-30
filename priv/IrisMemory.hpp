@@ -218,6 +218,7 @@ struct MemoryCreateInfo {
     /// is the file's own size). The default is 0xFFFFFFFF, 4 GiB less one byte,
     /// the most a 32-bit `size_t` holds, since 4 GiB is 0 in a wasm32 build and
     /// `create_memory` refuses a zero capacity.
+    // RTM Arena_06
     std::size_t           capacity  = std::numeric_limits<std::uint32_t>::max();
 
     /// Backing file, created if absent. Empty selects an anonymous arena.
