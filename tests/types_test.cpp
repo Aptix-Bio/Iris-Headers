@@ -16,6 +16,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX  // windows.h's min and max macros would break std::numeric_limits<T>::max()
+#endif
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -23,6 +35,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -469,6 +482,53 @@ TEST_CASE("Async pool: terminate frees the tasks it did not run and settles thei
     pool.wait_until_complete();  // returns at once: nothing is pending
 }
 
+namespace {
+
+/// The operating system's page size, the unit an arena commits and maps in:
+/// 4 KiB on x86-64 Windows and Linux, 16 KiB on Apple silicon. Stops the test
+/// case where the OS gives none (sysconf's -1), naming the value it gave.
+std::size_t os_page_size() {
+#ifdef _WIN32
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const long long size = info.dwPageSize;
+#else
+    const long long size = sysconf(_SC_PAGESIZE);
+#endif
+    REQUIRE(size > 0);
+    return static_cast<std::size_t>(size);
+}
+
+}  // namespace
+
+TEST_CASE("MemoryArena: the default capacity is the most a 32-bit size_t holds, so no build reads it as zero", "[Memory][Arena_06]") {
+    // ArenaCapacityFitsSizeT_8.6: a default past the most a 32-bit size_t holds
+    // is 0 in a wasm32 build, which create_memory refuses as "capacity is zero".
+    const Iris::MemoryCreateInfo info;
+    CHECK(static_cast<std::uint64_t>(info.capacity) == std::numeric_limits<std::uint32_t>::max());
+}
+
+TEST_CASE("MemoryArena: create_memory takes the default capacity, a size no multiple of the page, and reserves at least it", "[Memory][Arena_06]") {
+    // ArenaCapacityFitsSizeT_8.6: the default, 0xFFFFFFFF, is one byte short of
+    // a multiple of every power-of-two page size; an anonymous arena of it is
+    // made, its range reserved and not charged (MAP_NORESERVE, SEC_RESERVE),
+    // and its first page, the OS's page size, writable.
+    Iris::Memory arena;
+    const Iris::MemoryCreateInfo info;
+    const Iris::Result made = Iris::create_memory(info, arena);
+    INFO(made.message);
+    REQUIRE(made.succeeded());
+    REQUIRE(static_cast<bool>(arena));
+    CHECK(arena.capacity() >= info.capacity);
+    const std::size_t page = os_page_size();
+    REQUIRE(info.capacity % page == page - 1);
+    arena.commit(0, page);
+    arena.base()[0] = 0x5A;
+    arena.base()[page - 1] = 0xA5;
+    CHECK(arena.base()[0] == 0x5A);
+    CHECK(arena.base()[page - 1] == 0xA5);
+}
+
 TEST_CASE("MemoryArena: an anonymous arena reserves its capacity and commits writable pages", "[Memory]") {
     Iris::Memory arena;
     Iris::MemoryCreateInfo info;
@@ -476,11 +536,12 @@ TEST_CASE("MemoryArena: an anonymous arena reserves its capacity and commits wri
     REQUIRE(Iris::create_memory(info, arena).succeeded());
     REQUIRE(static_cast<bool>(arena));
     CHECK(arena.capacity() >= info.capacity);
-    arena.commit(0, 4096);
+    const std::size_t page = os_page_size();
+    arena.commit(0, page);
     arena.base()[0] = 0x5A;
-    arena.base()[4095] = 0xA5;
+    arena.base()[page - 1] = 0xA5;
     CHECK(arena.base()[0] == 0x5A);
-    CHECK(arena.base()[4095] == 0xA5);
+    CHECK(arena.base()[page - 1] == 0xA5);
 }
 
 TEST_CASE("MetadataType matches IFE's metadata_formats value for value, so free text never claims I2S", "[Metadata]") {

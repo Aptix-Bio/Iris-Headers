@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -214,8 +215,11 @@ struct MemoryCreateInfo {
     /// memory up front (on Windows, `commit` each range before touching it);
     /// a writable file-backed arena extends the file to it, sparse, so only
     /// written pages occupy disk. Ignored when `read_only` (the mapped length
-    /// is the file's own size).
-    std::size_t           capacity  = 4ull * 1024 * 1024 * 1024;
+    /// is the file's own size). The default is 0xFFFFFFFF, 4 GiB less one byte,
+    /// the most a 32-bit `size_t` holds, since 4 GiB is 0 in a wasm32 build and
+    /// `create_memory` refuses a zero capacity.
+    // RTM Arena_06
+    std::size_t           capacity  = std::numeric_limits<std::uint32_t>::max();
 
     /// Backing file, created if absent. Empty selects an anonymous arena.
     /// Existing content is preserved — a caller needing a clean arena must
