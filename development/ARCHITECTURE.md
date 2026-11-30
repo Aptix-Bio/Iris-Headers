@@ -126,7 +126,7 @@ classDiagram
         +Domain domain
         +uint32_t code
         +string message
-        +source_location where
+        +Location where
         +succeeded() bool
         +failed() bool
         +is_warning() bool
@@ -163,8 +163,11 @@ classDiagram
   and `code` is that project's own
   error enumeration, so each consumer keeps its own error families and the codec keeps its own
   without this repository knowing either;
-  `message` carries the offending value; `where` is a `std::source_location`
-  filled at the failure. `[[nodiscard]]` on every function returning it, no
+  `message` carries the offending value; `where` is an `Iris::Location`, the
+  file and the line of the call that made it, filled at the failure (amended
+  2026-11-30, ResultLocationFileAndLine_4.16: a `std::source_location` also
+  records the calling function's full signature, which every binary making a
+  `Result` then carries per call site, and no consumer reads it). `[[nodiscard]]` on every function returning it, no
   conversion to `bool` (callers write `succeeded()` or `failed()`), every
   member `noexcept`. `std::expected` would be the natural carrier for a value
   or an error, but it needs C++23 and the family builds C++20 (measured

@@ -27,7 +27,6 @@
 #include <cstring>
 #include <stdint.h>
 #include <cstdint>
-#include <source_location>
 #include <type_traits>
 #include <utility>
 #include <functional>
@@ -147,6 +146,30 @@ template <class Code>
 concept ResultCode = std::is_enum_v<Code>
     && !std::is_convertible_v<Code, std::underlying_type_t<Code>>
     && sizeof(Code) <= sizeof(std::uint32_t);
+// RTM Vocabulary_06
+/**
+ * @brief Where a Result was made: the source file and the line
+ * (ResultLocationFileAndLine_4.16, decided 2026-11-30).
+ *
+ * Taken at the call site by the factories' default arguments, as
+ * std::source_location::current() is, through the compiler's __builtin_FILE()
+ * and __builtin_LINE() (Clang, GCC and MSVC). It holds no function name:
+ * std::source_location also records the calling function's full signature,
+ * and every binary that makes a Result would carry one for each call site.
+ * The file is as the compiler names it; a build's prefix map makes it
+ * relative. A default Location names no file (an empty string) and line 0.
+ */
+struct Location {
+    const char*             file    = "";
+    std::uint32_t           line    = 0;
+
+    /// The call site: as a default argument, the file and line of the call it completes.
+    [[nodiscard]] static constexpr Location here (const char* at_file = __builtin_FILE(),
+                                                  decltype(__builtin_LINE()) at_line = __builtin_LINE()) noexcept {
+        return Location{at_file, static_cast<std::uint32_t>(at_line)};
+    }
+};
+static_assert(std::is_standard_layout_v<Location>, "a Location crosses library boundaries inside every Result");
 /**
  * @brief The outcome of an Iris call (ResultRedesigned_4.1).
  *
@@ -164,9 +187,9 @@ struct Result {
     Domain                  domain      = Domain::IRIS_HEADERS;
     std::uint32_t           code        = 0;
     std::string             message;
-    std::source_location    where;
+    Location                where;
 
-    [[nodiscard]] static Result success (std::source_location made = std::source_location::current()) noexcept {
+    [[nodiscard]] static Result success (Location made = Location::here()) noexcept {
         Result result;
         result.severity = Severity::SUCCESS;
         result.where    = made;
@@ -174,12 +197,12 @@ struct Result {
     }
     template <ResultCode Code>
     [[nodiscard]] static Result warning (Domain domain, Code code, std::string message,
-                                         std::source_location made = std::source_location::current()) noexcept {
+                                         Location made = Location::here()) noexcept {
         return make(Severity::WARNING, domain, code, std::move(message), made);
     }
     template <ResultCode Code>
     [[nodiscard]] static Result failure (Domain domain, Code code, std::string message,
-                                         std::source_location made = std::source_location::current()) noexcept {
+                                         Location made = Location::here()) noexcept {
         return make(Severity::FAILURE, domain, code, std::move(message), made);
     }
 
@@ -196,7 +219,7 @@ struct Result {
 private:
     template <ResultCode Code>
     static Result make (Severity severity, Domain domain, Code code, std::string&& message,
-                        std::source_location made) noexcept {
+                        Location made) noexcept {
         Result result;
         result.severity = severity;
         result.domain   = domain;
