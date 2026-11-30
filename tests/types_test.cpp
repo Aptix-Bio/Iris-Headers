@@ -485,15 +485,18 @@ TEST_CASE("Async pool: terminate frees the tasks it did not run and settles thei
 namespace {
 
 /// The operating system's page size, the unit an arena commits and maps in:
-/// 4 KiB on x86-64 Windows and Linux, 16 KiB on Apple silicon.
+/// 4 KiB on x86-64 Windows and Linux, 16 KiB on Apple silicon. Stops the test
+/// case where the OS gives none (sysconf's -1), naming the value it gave.
 std::size_t os_page_size() {
 #ifdef _WIN32
     SYSTEM_INFO info{};
     GetSystemInfo(&info);
-    return info.dwPageSize;
+    const long long size = info.dwPageSize;
 #else
-    return static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
+    const long long size = sysconf(_SC_PAGESIZE);
 #endif
+    REQUIRE(size > 0);
+    return static_cast<std::size_t>(size);
 }
 
 }  // namespace
