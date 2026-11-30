@@ -23,6 +23,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -467,6 +468,13 @@ TEST_CASE("Async pool: terminate frees the tasks it did not run and settles thei
     CHECK(undiscarded == 0);
     CHECK(pool.issue_task_with_fence([] {}).wait() == Outcome::DISCARDED);
     pool.wait_until_complete();  // returns at once: nothing is pending
+}
+
+TEST_CASE("MemoryArena: the default capacity is the most a 32-bit size_t holds, so no build reads it as zero", "[Memory]") {
+    // ArenaCapacityFitsSizeT_8.6: a default past the most a 32-bit size_t holds
+    // is 0 in a wasm32 build, which create_memory refuses as "capacity is zero".
+    const Iris::MemoryCreateInfo info;
+    CHECK(static_cast<std::uint64_t>(info.capacity) == std::numeric_limits<std::uint32_t>::max());
 }
 
 TEST_CASE("MemoryArena: an anonymous arena reserves its capacity and commits writable pages", "[Memory]") {
