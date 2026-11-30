@@ -81,7 +81,7 @@ TEST_CASE("Result: success, warning and failure carry their domain and code", "[
     CHECK(failed.code_as<ProbeError>() == ProbeError::BAD_ENCODING);
 }
 
-TEST_CASE("Result: records the file and line where it was made", "[Result]") {
+TEST_CASE("Result: records the file and line where it was made", "[Result][Vocabulary_01]") {
     const std::uint_least32_t line = std::source_location::current().line();
     const Iris::Result failed = Iris::Result::failure(Iris::Domain::IRIS_CORE, ProbeError::BAD_ENCODING, "x");
     CHECK(failed.where.line == line + 1);
@@ -90,13 +90,13 @@ TEST_CASE("Result: records the file and line where it was made", "[Result]") {
     CHECK(made.where.line == line + 4);
 }
 
-TEST_CASE("Result: records no function name, so a binary carries no caller's signature", "[Result]") {
+TEST_CASE("Result: where holds a file and a line only", "[Result][Vocabulary_01]") {
     // ResultLocationFileAndLine_4.16: the place of failure is the file and the
     // line alone; std::source_location also records the calling function's
     // full signature, which every binary that makes a Result then carries.
     STATIC_REQUIRE(std::is_same_v<decltype(Iris::Result::where), Iris::Location>);
     STATIC_REQUIRE(std::is_same_v<decltype(Iris::Location::file), const char*>);
-    STATIC_REQUIRE(std::is_same_v<decltype(Iris::Location::line), std::uint_least32_t>);
+    STATIC_REQUIRE(std::is_same_v<decltype(Iris::Location::line), std::uint32_t>);
     const Iris::Result unset;
     CHECK(std::string_view(unset.where.file).empty());
     CHECK(unset.where.line == 0);

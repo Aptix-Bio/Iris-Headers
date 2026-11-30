@@ -146,6 +146,7 @@ template <class Code>
 concept ResultCode = std::is_enum_v<Code>
     && !std::is_convertible_v<Code, std::underlying_type_t<Code>>
     && sizeof(Code) <= sizeof(std::uint32_t);
+// RTM Vocabulary_01
 /**
  * @brief Where a Result was made: the source file and the line
  * (ResultLocationFileAndLine_4.16, decided 2026-11-30).
@@ -160,14 +161,15 @@ concept ResultCode = std::is_enum_v<Code>
  */
 struct Location {
     const char*             file    = "";
-    std::uint_least32_t     line    = 0;
+    std::uint32_t           line    = 0;
 
     /// The call site: as a default argument, the file and line of the call it completes.
-    [[nodiscard]] static constexpr Location here (const char* file = __builtin_FILE(),
-                                                  decltype(__builtin_LINE()) line = __builtin_LINE()) noexcept {
-        return Location{file, static_cast<std::uint_least32_t>(line)};
+    [[nodiscard]] static constexpr Location here (const char* at_file = __builtin_FILE(),
+                                                  decltype(__builtin_LINE()) at_line = __builtin_LINE()) noexcept {
+        return Location{at_file, static_cast<std::uint32_t>(at_line)};
     }
 };
+static_assert(std::is_standard_layout_v<Location>, "a Location crosses library boundaries inside every Result");
 /**
  * @brief The outcome of an Iris call (ResultRedesigned_4.1).
  *

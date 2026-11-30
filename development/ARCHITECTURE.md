@@ -126,7 +126,7 @@ classDiagram
         +Domain domain
         +uint32_t code
         +string message
-        +source_location where
+        +Location where
         +succeeded() bool
         +failed() bool
         +is_warning() bool
@@ -163,8 +163,11 @@ classDiagram
   and `code` is that project's own
   error enumeration, so each consumer keeps its own error families and the codec keeps its own
   without this repository knowing either;
-  `message` carries the offending value; `where` is a `std::source_location`
-  filled at the failure. `[[nodiscard]]` on every function returning it, no
+  `message` carries the offending value; `where` is an `Iris::Location`, the
+  file and the line of the call that made it, filled at the failure (amended
+  2026-11-30, ResultLocationFileAndLine_4.16: a `std::source_location` also
+  records the calling function's full signature, which every binary making a
+  `Result` then carries per call site, and no consumer reads it). `[[nodiscard]]` on every function returning it, no
   conversion to `bool` (callers write `succeeded()` or `failed()`), every
   member `noexcept`. `std::expected` would be the natural carrier for a value
   or an error, but it needs C++23 and the family builds C++20 (measured
@@ -200,7 +203,7 @@ amendment in its row.
 |---|---|---|---|
 | VocabularyScopeQuestion_1 | Narrow Iris-Headers to the shared vocabulary (§3), moving the viewer API to the viewer and the codec API, GPU context, SIMD kernels and dependency pins to Iris-Slide? | **Answered 2026-11-12: narrow it**, as proposed. Only the common language stays, so a change to one project's API never releases the others' vocabulary | Narrow_3 |
 | CanonicalHomeQuestion_2 | Which repository is canonical, and how are releases made? | Proposed: the IrisDigitalPathology repository canonical, transfer to Aptix later. **Answered 2026-11-12: move to Aptix now**, before the first tag, and keep it **public under MIT** (follow-up, same day), so IFE, Iris-Slide and community users fetch it without credentials and nothing proprietary enters it. `Aptix-Bio/Iris-Headers` becomes canonical; `ryanlandvater/Iris-Headers` stays the development fork that IFE's fork-mirroring fetches; releases are signed SemVer tags on `Aptix-Bio/Iris-Headers`, and each consumer pins a tag and its hash. A transfer redirects the old URL for links, `git clone`, `fetch` and `push`, until a repository is created at the old location, which deletes the redirect ([GitHub, transferring a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository), read 2026-11-12); so nothing is ever created at `IrisDigitalPathology/Iris-Headers` again, and consumers move to the new URL in their next pull request | Release_2 |
-| ResultShapeQuestion_3 | `Result`'s new shape: `Severity` + `Domain` + project code + message + `source_location` (§3)? | **Answered 2026-11-12: as proposed**, with `succeeded()` / `failed()` and no conversion to `bool`, `[[nodiscard]]`, every member `noexcept` | ResultRedesigned_4.1 |
+| ResultShapeQuestion_3 | `Result`'s new shape: `Severity` + `Domain` + project code + message + `source_location` (§3)? | **Answered 2026-11-12: as proposed**; **amended 2026-11-30:** the place is an `Iris::Location`, the file and the line with no function name (ResultLocationFileAndLine_4.16), with `succeeded()` / `failed()` and no conversion to `bool`, `[[nodiscard]]`, every member `noexcept` | ResultRedesigned_4.1 |
 | BreakingReleaseQuestion_4 | One breaking release (2.0.0) with every consumer moved in step, or a release that deprecates first and removes in the next? | **Answered 2026-11-12: one breaking release**, as proposed; the downstream build (SafetyNet_1) proves each consumer before the tag, and no deprecation shim is written | BreakingRelease_6.1 |
 | StrongIndicesQuestion_5 | Strong indices for `LayerIndex`, `TileIndex`, `ImageIndex`, plus `PlaneIndex` (Z-stacks)? | **Answered 2026-11-12: strong indices**, one `StrongIndex<Tag>` template, as proposed; IFE's generator emits them | StrongIndices_4.2 |
 | MemoryArenaQuestion_6 | Does `MemoryArena` (from FastFHIR) stay here? | **Answered 2026-11-12: it stays**, in the `iris_headers_runtime` library with Buffer, Queue and Async, since IFE and Iris-Slide both need it and IFE cannot depend on the codec | RuntimeLibraries_4.5 |
