@@ -146,7 +146,7 @@ template <class Code>
 concept ResultCode = std::is_enum_v<Code>
     && !std::is_convertible_v<Code, std::underlying_type_t<Code>>
     && sizeof(Code) <= sizeof(std::uint32_t);
-// RTM Vocabulary_01
+// RTM Vocabulary_06
 /**
  * @brief Where a Result was made: the source file and the line
  * (ResultLocationFileAndLine_4.16, decided 2026-11-30).

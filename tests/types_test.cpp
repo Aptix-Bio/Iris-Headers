@@ -81,7 +81,7 @@ TEST_CASE("Result: success, warning and failure carry their domain and code", "[
     CHECK(failed.code_as<ProbeError>() == ProbeError::BAD_ENCODING);
 }
 
-TEST_CASE("Result: records the file and line where it was made", "[Result][Vocabulary_01]") {
+TEST_CASE("Result: records the file and line where it was made", "[Result][Vocabulary_06]") {
     const std::uint_least32_t line = std::source_location::current().line();
     const Iris::Result failed = Iris::Result::failure(Iris::Domain::IRIS_CORE, ProbeError::BAD_ENCODING, "x");
     CHECK(failed.where.line == line + 1);
@@ -90,7 +90,7 @@ TEST_CASE("Result: records the file and line where it was made", "[Result][Vocab
     CHECK(made.where.line == line + 4);
 }
 
-TEST_CASE("Result: where holds a file and a line only", "[Result][Vocabulary_01]") {
+TEST_CASE("Result: where holds a file and a line only", "[Result][Vocabulary_06]") {
     // ResultLocationFileAndLine_4.16: the place of failure is the file and the
     // line alone; std::source_location also records the calling function's
     // full signature, which every binary that makes a Result then carries.
