@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
-#include <new>
 #include <string>
 
 #include "hwy/aligned_allocator.h"
@@ -346,7 +345,7 @@ inline void forward_colour_block (const std::uint8_t* pixels, std::int32_t* y0, 
     const D32 d;
     const D8 d8;
     hn::Vec<D8> r8, g8, b8, a8;
-    if constexpr (Channels == 4) hn::LoadInterleaved4(d8, pixels, r8, g8, b8, a8);
+    if constexpr (Channels == COLOUR_CHANNELS_RGBA) hn::LoadInterleaved4(d8, pixels, r8, g8, b8, a8);
     else hn::LoadInterleaved3(d8, pixels, r8, g8, b8);
     const auto shift = hn::Set(d, COLOUR_LEVEL_SHIFT);
     const auto r = hn::Sub(hn::PromoteTo(d, r8), shift);
@@ -369,7 +368,7 @@ inline void inverse_colour_block (const std::int32_t* y0, const std::int32_t* y1
     const auto r8 = hn::DemoteTo(d8, hn::Add(hn::Add(c2, g), shift));   // saturating: held to 0..255
     const auto g8 = hn::DemoteTo(d8, hn::Add(g, shift));
     const auto b8 = hn::DemoteTo(d8, hn::Add(hn::Add(c1, g), shift));
-    if constexpr (Channels == 4) hn::StoreInterleaved4(r8, g8, b8, hn::Set(d8, 255), d8, pixels);
+    if constexpr (Channels == COLOUR_CHANNELS_RGBA) hn::StoreInterleaved4(r8, g8, b8, hn::Set(d8, COLOUR_OPAQUE), d8, pixels);
     else hn::StoreInterleaved3(r8, g8, b8, d8, pixels);
 }
 
@@ -408,10 +407,10 @@ void INVERSE_COLOUR (const std::int32_t* y0, const std::int32_t* y1, const std::
     std::memcpy(pixels + whole * Channels, out, rest * Channels);
 }
 
-void FORWARD_COLOUR_3 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<3>(p, n, a, b, c); }
-void FORWARD_COLOUR_4 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<4>(p, n, a, b, c); }
-void INVERSE_COLOUR_3 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<3>(a, b, c, p, n); }
-void INVERSE_COLOUR_4 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<4>(a, b, c, p, n); }
+void FORWARD_COLOUR_3 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<COLOUR_CHANNELS_RGB>(p, n, a, b, c); }
+void FORWARD_COLOUR_4 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<COLOUR_CHANNELS_RGBA>(p, n, a, b, c); }
+void INVERSE_COLOUR_3 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<COLOUR_CHANNELS_RGB>(a, b, c, p, n); }
+void INVERSE_COLOUR_4 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<COLOUR_CHANNELS_RGBA>(a, b, c, p, n); }
 std::size_t STACK_VALUES (std::size_t width, std::size_t height) noexcept { return stack_values(width, height); }
 
 } // namespace HWY_NAMESPACE
@@ -446,23 +445,22 @@ Result with_scratch (const WaveletPlane& plane, std::uint32_t levels, Transform&
 {
     const Result checked = check_plane(plane, levels);
     if (checked.failed() || levels == 0 || plane.width == 0 || plane.height == 0) return checked;
-    try {
-        const std::size_t values = HWY_STATIC_DISPATCH(STACK_VALUES)(plane.width, plane.height);
-        const auto scratch = hwy::AllocateAligned<std::int32_t>(values);
-        if (!scratch) throw std::bad_alloc();
-        transform(scratch.get());
-    } catch (const std::bad_alloc&) {
+    const std::size_t values = HWY_STATIC_DISPATCH(STACK_VALUES)(plane.width, plane.height);
+    const auto scratch = hwy::AllocateAligned<std::int32_t>(values);   // null, not a throw, when refused
+    if (!scratch)
         return Result::failure(Domain::IRIS_HEADERS, HeadersError::SIMD_ALLOCATION_FAILED,
                                "the wavelet's working rows for a plane of " + std::to_string(plane.width) + " x " +
-                               std::to_string(plane.height) + " could not be allocated");
-    }
+                               std::to_string(plane.height) + " (" + std::to_string(values) + " values) could not be allocated");
+    transform(scratch.get());
     return Result::success();
 }
 
 /// The colour transform's arguments checked; the pixel count through `count`.
 Result check_colour (std::size_t bytes, std::uint32_t channels, std::size_t components, std::size_t& count) noexcept
 {
-    if (channels != 3 && channels != 4) return refused("a colour transform of " + std::to_string(channels) + " channels; 3 or 4");
+    if (channels != COLOUR_CHANNELS_RGB && channels != COLOUR_CHANNELS_RGBA)
+        return refused("a colour transform of " + std::to_string(channels) + " channels; " + std::to_string(COLOUR_CHANNELS_RGB) +
+                       " or " + std::to_string(COLOUR_CHANNELS_RGBA));
     if (bytes % channels != 0)
         return refused(std::to_string(bytes) + " bytes are not whole pixels of " + std::to_string(channels) + " channels");
     count = bytes / channels;
@@ -495,7 +493,7 @@ Result Forward_reversible_colour (std::span<const std::uint8_t> pixels, std::uin
     std::size_t count = 0;
     const Result checked = check_colour(pixels.size(), channels, std::min({y0.size(), y1.size(), y2.size()}), count);
     if (checked.failed()) return checked;
-    if (channels == 4) HWY_STATIC_DISPATCH(FORWARD_COLOUR_4)(pixels.data(), count, y0.data(), y1.data(), y2.data());
+    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(FORWARD_COLOUR_4)(pixels.data(), count, y0.data(), y1.data(), y2.data());
     else HWY_STATIC_DISPATCH(FORWARD_COLOUR_3)(pixels.data(), count, y0.data(), y1.data(), y2.data());
     return Result::success();
 }
@@ -507,7 +505,7 @@ Result Inverse_reversible_colour (std::span<const std::int32_t> y0, std::span<co
     std::size_t count = 0;
     const Result checked = check_colour(pixels.size(), channels, std::min({y0.size(), y1.size(), y2.size()}), count);
     if (checked.failed()) return checked;
-    if (channels == 4) HWY_STATIC_DISPATCH(INVERSE_COLOUR_4)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
+    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(INVERSE_COLOUR_4)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
     else HWY_STATIC_DISPATCH(INVERSE_COLOUR_3)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
     return Result::success();
 }

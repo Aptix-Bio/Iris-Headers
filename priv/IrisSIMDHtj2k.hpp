@@ -29,6 +29,11 @@ namespace SIMD {
 constexpr std::uint32_t WAVELET_LEVELS_MAX = 32;
 /// The colour transform's sample depth: 8-bit channels, level-shifted by half their range.
 constexpr std::int32_t  COLOUR_LEVEL_SHIFT = 128;
+/// The colour transform's pixel layouts: interleaved RGB, or RGBA whose alpha it reads past.
+constexpr std::uint32_t COLOUR_CHANNELS_RGB  = 3;
+constexpr std::uint32_t COLOUR_CHANNELS_RGBA = 4;
+/// The alpha the inverse colour transform writes into an RGBA pixel.
+constexpr std::uint8_t  COLOUR_OPAQUE        = 255;
 
 /**
  * @brief One tile-component of samples, transformed in place.
@@ -94,7 +99,7 @@ struct WaveletPlane {
 /**
  * @brief The reversible colour transform's inverse (T.800 G.2.2) and the inverse level shift:
  * G = Y0 - floor((Y1 + Y2) / 4), R = Y2 + G, B = Y1 + G, each plus COLOUR_LEVEL_SHIFT and held
- * to 0..255, which a lossless stream never reaches past. A fourth channel is written opaque, 255.
+ * to 0..255, which a lossless stream never reaches past. A fourth channel is written COLOUR_OPAQUE.
  *
  * @param y0, y1, y2 The three components, at least pixels.size() / channels values each.
  * @param pixels The interleaved pixels written.

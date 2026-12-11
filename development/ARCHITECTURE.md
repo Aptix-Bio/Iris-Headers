@@ -106,9 +106,11 @@ flowchart LR
         V["Iris/Vocabulary/<br/>Result · Version · strong indices<br/>Extent · LayerExtent · Format<br/>Annotation types"]
         F["Iris/Format/<br/>slide metadata · tile encodings<br/>associated images"]
         R["Iris/Runtime/ (libraries)<br/>Buffer · Queue · Async · MemoryArena"]
+        S["Iris::SIMD (Highway)<br/>tile kernels · HTJ2K kernels<br/>(amended 2026-12-11)"]
     end
     IFE["Iris-File-Extension (MIT)"] --> V & F & R
-    SLIDE["Iris-Slide (MIT)<br/>+ its codec API, GPU context,<br/>SIMD kernels, dependency pins"] --> V & F & R
+    SLIDE["Iris-Slide (MIT)<br/>+ its codec API, GPU context,<br/>dependency pins"] --> V & F & R & S
+    SCAN["a planned open-source<br/>scanner library"] -.-> S
     VIEWER["a proprietary viewer (Aptix)<br/>+ its own viewer API"] --> V & F & R
     VIEWER --> SLIDE
     SLIDE --> IFE

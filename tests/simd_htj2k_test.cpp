@@ -171,7 +171,18 @@ TEST_CASE("the 5/3 wavelet refuses a plane short of samples and more than 32 lev
     CHECK(too_deep.failed());
     CHECK(too_deep.message.find("33 levels") != std::string::npos);
     CHECK(Iris::SIMD::Forward_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());   // 0 levels: unchanged
+    CHECK(Iris::SIMD::Inverse_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());
     CHECK(whole == Samples(12));
+}
+
+TEST_CASE("the 5/3 wavelet leaves an empty plane as it is, at any level count", "[Simd_01]")
+{
+    Samples none;
+    for (const auto [width, height] : {std::pair{0U, 5U}, std::pair{5U, 0U}, std::pair{0U, 0U}}) {
+        INFO(width << " x " << height);
+        CHECK(Iris::SIMD::Forward_reversible_53({none, width, height, 1, 1}, 3).succeeded());
+        CHECK(Iris::SIMD::Inverse_reversible_53({none, width, height, 1, 1}, 3).succeeded());
+    }
 }
 
 namespace {
@@ -234,16 +245,19 @@ TEST_CASE("the reversible colour transform's known answer: a floor of a negative
 
 TEST_CASE("the reversible colour transform handles every pixel count, the last partial vector included", "[Simd_02]")
 {
-    for (std::size_t count = 1; count <= 67; ++count) {
-        std::vector<std::uint8_t> pixels(count * 3), back(count * 3);
-        std::mt19937 draw(static_cast<std::uint32_t>(count));
-        for (auto& value : pixels) value = static_cast<std::uint8_t>(draw());
-        Samples y0(count), y1(count), y2(count);
-        REQUIRE(Iris::SIMD::Forward_reversible_colour(pixels, 3, y0, y1, y2).succeeded());
-        REQUIRE(Iris::SIMD::Inverse_reversible_colour(y0, y1, y2, back, 3).succeeded());
-        INFO(count << " pixels");
-        CHECK(back == pixels);
-    }
+    for (const std::uint32_t channels : {3U, 4U})
+        for (std::size_t count = 1; count <= 67; ++count) {
+            std::vector<std::uint8_t> pixels(count * channels), back(count * channels);
+            std::mt19937 draw(static_cast<std::uint32_t>(count));
+            for (auto& value : pixels) value = static_cast<std::uint8_t>(draw());
+            if (channels == 4)
+                for (std::size_t at = 3; at < pixels.size(); at += 4) pixels[at] = Iris::SIMD::COLOUR_OPAQUE;   // what the inverse writes
+            Samples y0(count), y1(count), y2(count);
+            REQUIRE(Iris::SIMD::Forward_reversible_colour(pixels, channels, y0, y1, y2).succeeded());
+            REQUIRE(Iris::SIMD::Inverse_reversible_colour(y0, y1, y2, back, channels).succeeded());
+            INFO(count << " pixels of " << channels << " channels");
+            CHECK(back == pixels);
+        }
 }
 
 TEST_CASE("the reversible colour transform refuses other channel counts, part pixels and short components", "[Simd_02]")
