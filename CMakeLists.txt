@@ -41,10 +41,11 @@ endif()
 
 # TypeTests_1.3: the shared types' behaviour, with Catch2 at the version and
 # hash the Iris consumers pin. Separate from IRIS_HEADERS_BUILD_TESTS, which needs
-# Highway for the SIMD kernels; the two options merge when those kernels move
-# to Iris-Slide (Narrow_3, PinsAndSimdMoved_3.3).
+# Highway for the SIMD kernels, which stay here (VocabularyScopeQuestion_1, amended
+# 2026-12-11); both options' Catch2 tests share the one Catch2 below.
 option(IRIS_HEADERS_BUILD_TYPE_TESTS "Build the shared types' Catch2 tests" OFF)
-if (IRIS_HEADERS_BUILD_TYPE_TESTS)
+option(IRIS_HEADERS_BUILD_TESTS "Build the Iris-Headers source tests (requires Google Highway)" OFF)
+if (IRIS_HEADERS_BUILD_TYPE_TESTS OR IRIS_HEADERS_BUILD_TESTS)
     include(FetchContent)
     FetchContent_Declare(Catch2
         URL      https://github.com/catchorg/Catch2/archive/refs/tags/v3.15.1.tar.gz
@@ -55,6 +56,8 @@ if (IRIS_HEADERS_BUILD_TYPE_TESTS)
     list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
     include(Catch)
     enable_testing()
+endif()
+if (IRIS_HEADERS_BUILD_TYPE_TESTS)
     add_executable(IrisTypesTests
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/types_test.cpp
         ${IRIS_SOURCE_DIR}/IrisBuffer.cpp
@@ -66,10 +69,26 @@ if (IRIS_HEADERS_BUILD_TYPE_TESTS)
     catch_discover_tests(IrisTypesTests)
 endif()
 
-option(IRIS_HEADERS_BUILD_TESTS "Build the Iris-Headers source tests (requires Google Highway)" OFF)
 if (IRIS_HEADERS_BUILD_TESTS)
-    enable_testing()
-    find_package(hwy ${IRIS_DEP_HWY_MIN} REQUIRED)   # the SIMD kernels need >= the floor
+    # The SIMD kernels need Highway at the floor or later: an installed one if it is there, else
+    # the pinned release, built here, so a CI cell needs no package of its own (Htj2kTransforms_10;
+    # the archive's SHA-256 read 2026-12-11 from the copy vcpkg verified, the release Iris-Slide pins).
+    find_package(hwy ${IRIS_DEP_HWY_MIN} QUIET)
+    if (NOT hwy_FOUND)
+        set(HWY_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_CONTRIB OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(hwy
+            URL      https://github.com/google/highway/archive/refs/tags/${IRIS_DEP_HWY}.tar.gz
+            URL_HASH SHA256=${IRIS_DEP_HWY_SHA256}
+            SYSTEM
+            EXCLUDE_FROM_ALL)
+        FetchContent_MakeAvailable(hwy)
+        if (NOT TARGET hwy::hwy)
+            add_library(hwy::hwy ALIAS hwy)
+        endif()
+    endif()
     add_executable(
         IrisSIMDTests
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/IrisSIMDTests.cpp
@@ -80,6 +99,15 @@ if (IRIS_HEADERS_BUILD_TESTS)
     target_compile_definitions(IrisSIMDTests PRIVATE IRIS_EXPORT_API=true)
     target_link_libraries(IrisSIMDTests PRIVATE IrisHeaders hwy::hwy)
     add_test(NAME IrisSIMDTests COMMAND IrisSIMDTests)
+    # RTM Simd_01, Simd_02: the HTJ2K kernels (Htj2kTransforms_10), their own source and target
+    # (CONTRIBUTING.md rule 14), checked against T.800's equations.
+    add_executable(IrisSIMDHtj2kTests
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/simd_htj2k_test.cpp
+        ${IRIS_SOURCE_DIR}/IrisSIMDHtj2k.cpp)
+    target_include_directories(IrisSIMDHtj2kTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/priv)
+    target_compile_definitions(IrisSIMDHtj2kTests PRIVATE IRIS_EXPORT_API=true)
+    target_link_libraries(IrisSIMDHtj2kTests PRIVATE IrisHeaders hwy::hwy Catch2::Catch2WithMain)
+    catch_discover_tests(IrisSIMDHtj2kTests)
 endif()
 
 if (${PROJECT_IS_TOP_LEVEL})

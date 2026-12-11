@@ -117,12 +117,13 @@ jobs:
       - name: Install Ninja (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ninja-build
-      - name: Build and run the type tests (TypeTests_1.3)
+      # The SIMD kernels' tests too (Htj2kTransforms_10), Highway fetched at its pinned release.
+      - name: Build and run the type tests and the SIMD tests
         env:
           CONFIGURE: ${{ matrix.configure }}
         run: |
           # shellcheck disable=SC2086  # CONFIGURE is a list of flags from the matrix
-          cmake -S . -B build $CONFIGURE -DCMAKE_BUILD_TYPE=Release -DIRIS_HEADERS_BUILD_TYPE_TESTS=ON
+          cmake -S . -B build $CONFIGURE -DCMAKE_BUILD_TYPE=Release -DIRIS_HEADERS_BUILD_TYPE_TESTS=ON -DIRIS_HEADERS_BUILD_TESTS=ON
           cmake --build build --config Release
           ctest --test-dir build -C Release --output-on-failure --no-tests=error
 

@@ -92,6 +92,12 @@ Who includes what, today:
 `EncodeSlideInfo`, `EncodeStreamInfo`, `EncoderStatus`, `EncoderDerivation` and the earlier
 encoder calls. IFE includes `IrisSlideTypes.hpp` and uses none of the encoder's types.
 
+*Amended 2026-12-10 (ZPlanes_5.1):* `LayerExtent::zPlanes`, one of the parked format facts above,
+is a member of `include/IrisTypes.hpp`: a `uint16_t`, as wide as the file's `Z_PLANES`, 1 for a
+single-plane layer, written by the slide's opener from the tile table for a local and a remote
+slide alike, so a reader learns a Z-stack's planes from the extent before any tile is read. IFE's
+parallel `TileTable::planes` can fold into it.
+
 ## 3. Target
 
 ```mermaid
@@ -100,9 +106,11 @@ flowchart LR
         V["Iris/Vocabulary/<br/>Result · Version · strong indices<br/>Extent · LayerExtent · Format<br/>Annotation types"]
         F["Iris/Format/<br/>slide metadata · tile encodings<br/>associated images"]
         R["Iris/Runtime/ (libraries)<br/>Buffer · Queue · Async · MemoryArena"]
+        S["Iris::SIMD (Highway)<br/>tile kernels · HTJ2K kernels<br/>(amended 2026-12-11)"]
     end
     IFE["Iris-File-Extension (MIT)"] --> V & F & R
-    SLIDE["Iris-Slide (MIT)<br/>+ its codec API, GPU context,<br/>SIMD kernels, dependency pins"] --> V & F & R
+    SLIDE["Iris-Slide (MIT)<br/>+ its codec API, GPU context,<br/>dependency pins"] --> V & F & R & S
+    SCAN["a planned open-source<br/>scanner library"] -.-> S
     VIEWER["a proprietary viewer (Aptix)<br/>+ its own viewer API"] --> V & F & R
     VIEWER --> SLIDE
     SLIDE --> IFE
@@ -115,7 +123,18 @@ What leaves, and where it goes:
 | `IrisCore.hpp` viewer API, viewer info structs, `Viewer` and `Slide` handles | the viewer's own repository (rewritten to its lifecycle API), deleted here | the viewer owns its API |
 | `priv/IrisCoreVulkan.hpp`, `priv/IrisCorePython.hpp` | Iris-Slide (its GPU context) and the viewer (its bindings), whichever still needs them | engine and binding internals |
 | Codec handles and API (`Context`, `Slide`, `Cache`, `Encoder`, `IrisCodecCore.hpp`) and the `Iris::Instance` / `Device` / `Queue` aliases | Iris-Slide, under `IrisCodec::` | removes the collision with a consumer's `Iris::Device` class |
-| `cmake/dependencies.cmake`, `priv/IrisSIMD.hpp`, `src/IrisSIMD.cpp` | Iris-Slide | they are the codec's dependencies and kernels |
+| `cmake/dependencies.cmake`, ~~`priv/IrisSIMD.hpp`, `src/IrisSIMD.cpp`~~ | Iris-Slide | they are the codec's dependencies ~~and kernels~~ |
+
+*Amended 2026-12-11 (VocabularyScopeQuestion_1, answered in §4 on 2026-11-12, amended here; Htj2kTransforms_10):* `Iris::SIMD` stays here. Its
+kernels are shared by two codebases, Iris-Slide and a planned open-source scanner library, which both
+read and write HTJ2K (ITU-T T.814), so they meet this section's rule: what two or more repositories
+use. The HTJ2K codec's CPU kernels live in `Iris::SIMD`, in Highway, in `priv/IrisSIMDHtj2k.hpp` and
+`src/IrisSIMDHtj2k.cpp` (CONTRIBUTING.md rule 14: their own source and test target); the first are
+the reversible 5/3 wavelet and the reversible colour transform, exact against T.800's equations,
+tested here on every CI cell (PIPELINE.md rule 4); Iris-Slide, which links OpenJPEG, compares them
+with it as a second implementation. No
+consumer reads HTJ2K through a scalar codec: the CPU path is these kernels. `cmake/dependencies.cmake`
+still moves.
 
 What stays, modernized:
 
@@ -201,7 +220,7 @@ amendment in its row.
 
 | Q | Question | Proposal | WBS |
 |---|---|---|---|
-| VocabularyScopeQuestion_1 | Narrow Iris-Headers to the shared vocabulary (§3), moving the viewer API to the viewer and the codec API, GPU context, SIMD kernels and dependency pins to Iris-Slide? | **Answered 2026-11-12: narrow it**, as proposed. Only the common language stays, so a change to one project's API never releases the others' vocabulary | Narrow_3 |
+| VocabularyScopeQuestion_1 | Narrow Iris-Headers to the shared vocabulary (§3), moving the viewer API to the viewer and the codec API, GPU context, SIMD kernels and dependency pins to Iris-Slide? | **Answered 2026-11-12: narrow it**, as proposed. Only the common language stays, so a change to one project's API never releases the others' vocabulary. *Amended 2026-12-11:* `Iris::SIMD` stays, since Iris-Slide and a planned scanner library both use its HTJ2K kernels (§3) | Narrow\_3 |
 | CanonicalHomeQuestion_2 | Which repository is canonical, and how are releases made? | Proposed: the IrisDigitalPathology repository canonical, transfer to Aptix later. **Answered 2026-11-12: move to Aptix now**, before the first tag, and keep it **public under MIT** (follow-up, same day), so IFE, Iris-Slide and community users fetch it without credentials and nothing proprietary enters it. `Aptix-Bio/Iris-Headers` becomes canonical; `ryanlandvater/Iris-Headers` stays the development fork that IFE's fork-mirroring fetches; releases are signed SemVer tags on `Aptix-Bio/Iris-Headers`, and each consumer pins a tag and its hash. A transfer redirects the old URL for links, `git clone`, `fetch` and `push`, until a repository is created at the old location, which deletes the redirect ([GitHub, transferring a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository), read 2026-11-12); so nothing is ever created at `IrisDigitalPathology/Iris-Headers` again, and consumers move to the new URL in their next pull request | Release_2 |
 | ResultShapeQuestion_3 | `Result`'s new shape: `Severity` + `Domain` + project code + message + `source_location` (§3)? | **Answered 2026-11-12: as proposed**, with `succeeded()` / `failed()` and no conversion to `bool`, `[[nodiscard]]`, every member `noexcept` | ResultRedesigned_4.1 |
 | BreakingReleaseQuestion_4 | One breaking release (2.0.0) with every consumer moved in step, or a release that deprecates first and removes in the next? | **Answered 2026-11-12: one breaking release**, as proposed; the downstream build (SafetyNet_1) proves each consumer before the tag, and no deprecation shim is written | BreakingRelease_6.1 |

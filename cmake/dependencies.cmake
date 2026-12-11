@@ -22,6 +22,7 @@ set(IRIS_DEP_PYBIND11       "v3.1.0")
 # silently accepts Ubuntu's 1.0.7, which does not.
 set(IRIS_DEP_HWY_MIN        "1.2")        # find_package(hwy <floor>)
 set(IRIS_DEP_HWY            "1.2.0")      # source-build fallback tag
+set(IRIS_DEP_HWY_SHA256     "7e0be78b8318e8bdbf6fa545d2ecb4c90f947df03f7aadc42c1967f019e63343")   # its GitHub archive
 set(IRIS_DEP_ZLIB_NG        "2.3.3")
 set(IRIS_DEP_LIBPNG         "v1.6.50")
 set(IRIS_DEP_JPEG_TURBO     "3.2.0")

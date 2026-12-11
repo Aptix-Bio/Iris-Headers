@@ -45,7 +45,10 @@ flowchart LR
    `FETCHCONTENT_SOURCE_DIR_IRISHEADERS`; Iris-Slide takes it as a vcpkg overlay port.
 4. **Every header and type is checked on all three systems.** The `standalone-headers` cells
    compile each header alone and all together (`cmake/standalone_headers.cmake`); the
-   `type-tests` cells build and run `tests/types_test.cpp` (`IRIS_HEADERS_BUILD_TYPE_TESTS`).
+   `type-tests` cells build and run `tests/types_test.cpp` (`IRIS_HEADERS_BUILD_TYPE_TESTS`) and,
+   since 2026-12-11, the SIMD kernels' tests (`IRIS_HEADERS_BUILD_TESTS`, Htj2kTransforms_10),
+   with Highway found at the floor or else fetched at its pinned release and SHA-256
+   (`cmake/dependencies.cmake`).
    Linux uses Ninja with `clang++` and with `g++`, macOS Ninja with `clang++`; Windows uses the
    default Visual Studio generator with `-T ClangCL` and with `cl` (TriggerDownstreamRetired_1.6),
    since users build the open-source consumers with either. The Windows label's image carries
