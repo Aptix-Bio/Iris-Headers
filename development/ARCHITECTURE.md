@@ -128,7 +128,9 @@ kernels are shared by two codebases, Iris-Slide and a planned open-source scanne
 read and write HTJ2K (ITU-T T.814), so they meet this section's rule: what two or more repositories
 use. The HTJ2K codec's CPU kernels live in `Iris::SIMD`, in Highway, in `priv/IrisSIMDHtj2k.hpp` and
 `src/IrisSIMDHtj2k.cpp` (CONTRIBUTING.md rule 14: their own source and test target); the first are
-the reversible 5/3 wavelet and the reversible colour transform, exact against T.800's equations. No
+the reversible 5/3 wavelet and the reversible colour transform, exact against T.800's equations,
+tested here on every CI cell (PIPELINE.md rule 4); Iris-Slide, which links OpenJPEG, compares them
+with it as a second implementation. No
 consumer reads HTJ2K through a scalar codec: the CPU path is these kernels. `cmake/dependencies.cmake`
 still moves.
 

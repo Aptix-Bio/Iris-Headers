@@ -70,7 +70,25 @@ if (IRIS_HEADERS_BUILD_TYPE_TESTS)
 endif()
 
 if (IRIS_HEADERS_BUILD_TESTS)
-    find_package(hwy ${IRIS_DEP_HWY_MIN} REQUIRED)   # the SIMD kernels need >= the floor
+    # The SIMD kernels need Highway at the floor or later: an installed one if it is there, else
+    # the pinned release, built here, so a CI cell needs no package of its own (Htj2kTransforms_10;
+    # the archive's SHA-256 read 2026-12-11 from the copy vcpkg verified, the release Iris-Slide pins).
+    find_package(hwy ${IRIS_DEP_HWY_MIN} QUIET)
+    if (NOT hwy_FOUND)
+        set(HWY_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_CONTRIB OFF CACHE BOOL "" FORCE)
+        set(HWY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(hwy
+            URL      https://github.com/google/highway/archive/refs/tags/${IRIS_DEP_HWY}.tar.gz
+            URL_HASH SHA256=${IRIS_DEP_HWY_SHA256}
+            SYSTEM
+            EXCLUDE_FROM_ALL)
+        FetchContent_MakeAvailable(hwy)
+        if (NOT TARGET hwy::hwy)
+            add_library(hwy::hwy ALIAS hwy)
+        endif()
+    endif()
     add_executable(
         IrisSIMDTests
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/IrisSIMDTests.cpp
