@@ -68,18 +68,18 @@ struct WaveletPlane {
  * with HeadersError::SIMD_ALLOCATION_FAILED when the working rows cannot be allocated. The plane
  * is unchanged on failure only when the arguments were refused.
  */
-[[nodiscard]] Result Forward_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept;
+[[nodiscard]] Result forward_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept;
 
 /**
  * @brief The reversible 5/3 wavelet's inverse (T.800 F.3.8, 2D_IDWT with 2D_SR): at each level,
  * from the lowest resolution up, the horizontal pass, then the vertical one. It returns exactly
- * the samples Forward_reversible_53 was given.
+ * the samples forward_reversible_53 was given.
  *
- * @param plane The subbands, in the layout Forward_reversible_53 writes; reconstructed in place.
+ * @param plane The subbands, in the layout forward_reversible_53 writes; reconstructed in place.
  * @param levels The decomposition levels the subbands were made with.
- * @return As Forward_reversible_53.
+ * @return As forward_reversible_53.
  */
-[[nodiscard]] Result Inverse_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept;
+[[nodiscard]] Result inverse_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept;
 
 /**
  * @brief The reversible colour transform (T.800 G.2.1) of 8-bit pixels, each level-shifted by
@@ -92,7 +92,7 @@ struct WaveletPlane {
  * @return Success; a failure with HeadersError::SIMD_INVALID_ARGUMENT naming the value when
  * `channels` is neither 3 nor 4, `pixels` is not whole pixels, or a component is too short.
  */
-[[nodiscard]] Result Forward_reversible_colour (std::span<const std::uint8_t> pixels, std::uint32_t channels,
+[[nodiscard]] Result forward_reversible_colour (std::span<const std::uint8_t> pixels, std::uint32_t channels,
                                                 std::span<std::int32_t> y0, std::span<std::int32_t> y1,
                                                 std::span<std::int32_t> y2) noexcept;
 
@@ -104,9 +104,9 @@ struct WaveletPlane {
  * @param y0, y1, y2 The three components, at least pixels.size() / channels values each.
  * @param pixels The interleaved pixels written.
  * @param channels 3 (RGB) or 4 (RGBA).
- * @return As Forward_reversible_colour.
+ * @return As forward_reversible_colour.
  */
-[[nodiscard]] Result Inverse_reversible_colour (std::span<const std::int32_t> y0, std::span<const std::int32_t> y1,
+[[nodiscard]] Result inverse_reversible_colour (std::span<const std::int32_t> y0, std::span<const std::int32_t> y1,
                                                 std::span<const std::int32_t> y2, std::span<std::uint8_t> pixels,
                                                 std::uint32_t channels) noexcept;
 

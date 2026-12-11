@@ -20,6 +20,7 @@
 #include "IrisSIMDHtj2k.hpp"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstring>
 #include <string>
@@ -31,6 +32,7 @@ HWY_BEFORE_NAMESPACE();
 namespace Iris {
 namespace SIMD {
 namespace HWY_NAMESPACE {
+namespace {   // file-local, as CONTRIBUTING.md rule 12 asks: no other source's helper can meet these
 namespace hn = hwy::HWY_NAMESPACE;
 using D32 = hn::ScalableTag<std::int32_t>;
 using D8  = hn::Rebind<std::uint8_t, D32>;
@@ -96,18 +98,14 @@ inline void update (std::int32_t* HWY_RESTRICT low, const std::int32_t* HWY_REST
     }
 }
 
-/// The extension slots of the low-pass array (F.3.7): the sample before an odd-first signal is
-/// its second, E[0]; the sample past the end is the one two before it, E[count - 1].
-inline void extend_low (std::int32_t* low, std::size_t count) noexcept
+/// The extension slots of a low-pass or high-pass half (F.3.7), each an element of `width` values
+/// (1 for a row's samples, a row's pitch for a stack of rows): the element before the half is its
+/// first, and the element past its end is its last, the ones whole-sample symmetric extension
+/// places there.
+inline void extend (std::int32_t* half, std::size_t count, std::size_t width) noexcept
 {
-    low[-1] = low[0];
-    low[count] = low[count - 1];
-}
-/// The same for the high-pass array, H[0] before and H[count - 1] past the end.
-inline void extend_high (std::int32_t* high, std::size_t count) noexcept
-{
-    high[-1] = high[0];
-    high[count] = high[count - 1];
+    std::memcpy(half - width, half, width * sizeof(std::int32_t));
+    std::memcpy(half + count * width, half + (count - 1) * width, width * sizeof(std::int32_t));
 }
 
 /// One row's forward 1D transform (T.800 F.4.8.2, 1D_SD), in place: low-pass samples first.
@@ -135,9 +133,9 @@ void forward_row (std::int32_t* row, std::size_t n, bool odd, std::int32_t* scra
         hn::StoreU(b, d, second + pair);
     }
     const Split split = split_of(n, odd);
-    extend_low(low, split.low);
+    extend(low, split.low, 1);
     predict<-1>(low, high, split.high, odd);
-    extend_high(high, split.high);
+    extend(high, split.high, 1);
     update<+1>(low, high, split.low, odd);
     std::memcpy(row, low, split.low * sizeof(std::int32_t));
     std::memcpy(row + split.low, high, split.high * sizeof(std::int32_t));
@@ -161,9 +159,9 @@ void inverse_row (std::int32_t* row, std::size_t n, bool odd, std::int32_t* scra
     std::fill(high, high + layout.pairs, 0);
     std::memcpy(low, row, split.low * sizeof(std::int32_t));
     std::memcpy(high, row + split.low, split.high * sizeof(std::int32_t));
-    extend_high(high, split.high);
+    extend(high, split.high, 1);
     update<-1>(low, high, split.low, odd);
-    extend_low(low, split.low);
+    extend(low, split.low, 1);
     predict<+1>(low, high, split.high, odd);
     const std::int32_t* first = odd ? high : low;
     const std::int32_t* second = odd ? low : high;
@@ -215,12 +213,6 @@ inline void update_rows (const RowStacks& stacks, std::size_t count, bool odd) n
         }
     }
 }
-/// A stack's extension rows (F.3.7), as extend_low and extend_high do for one row's samples.
-inline void extend_stack (std::int32_t* stack, std::size_t count, std::size_t pitch) noexcept
-{
-    std::memcpy(stack - pitch, stack, pitch * sizeof(std::int32_t));
-    std::memcpy(stack + count * pitch, stack + (count - 1) * pitch, pitch * sizeof(std::int32_t));
-}
 
 /// The pitch of a region `width` values wide: whole vectors.
 inline std::size_t pitch_of (std::size_t width) noexcept
@@ -263,9 +255,9 @@ void forward_columns (std::int32_t* rows, std::size_t stride, std::size_t width,
         std::int32_t* to = (is_low ? stacks.low : stacks.high) + (y / 2) * pitch;
         std::memcpy(to, rows + y * stride, width * sizeof(std::int32_t));
     }
-    extend_stack(stacks.low, split.low, pitch);
+    extend(stacks.low, split.low, pitch);
     predict_rows<-1>(stacks, split.high, odd);
-    extend_stack(stacks.high, split.high, pitch);
+    extend(stacks.high, split.high, pitch);
     update_rows<+1>(stacks, split.low, odd);
     for (std::size_t y = 0; y < split.low; ++y)
         std::memcpy(rows + y * stride, stacks.low + y * pitch, width * sizeof(std::int32_t));
@@ -289,9 +281,9 @@ void inverse_columns (std::int32_t* rows, std::size_t stride, std::size_t width,
         std::memcpy(stacks.low + y * pitch, rows + y * stride, width * sizeof(std::int32_t));
     for (std::size_t y = 0; y < split.high; ++y)
         std::memcpy(stacks.high + y * pitch, rows + (split.low + y) * stride, width * sizeof(std::int32_t));
-    extend_stack(stacks.high, split.high, pitch);
+    extend(stacks.high, split.high, pitch);
     update_rows<-1>(stacks, split.low, odd);
-    extend_stack(stacks.low, split.low, pitch);
+    extend(stacks.low, split.low, pitch);
     predict_rows<+1>(stacks, split.high, odd);
     for (std::size_t y = 0; y < height; ++y) {
         const bool is_low = ((y & 1U) == 0) != odd;
@@ -314,7 +306,7 @@ inline Span level_span (std::uint64_t origin, std::uint64_t size, std::uint32_t 
     return {(origin + scale - 1) / scale, (origin + size + scale - 1) / scale};
 }
 
-void FORWARD_53 (const WaveletPlane& plane, std::uint32_t levels, std::int32_t* scratch) noexcept
+void forward_53 (const WaveletPlane& plane, std::uint32_t levels, std::int32_t* scratch) noexcept
 {
     for (std::uint32_t level = 1; level <= levels; ++level) {
         const Span across = level_span(plane.x0, plane.width, level), down = level_span(plane.y0, plane.height, level);
@@ -326,7 +318,7 @@ void FORWARD_53 (const WaveletPlane& plane, std::uint32_t levels, std::int32_t* 
     }
 }
 
-void INVERSE_53 (const WaveletPlane& plane, std::uint32_t levels, std::int32_t* scratch) noexcept
+void inverse_53 (const WaveletPlane& plane, std::uint32_t levels, std::int32_t* scratch) noexcept
 {
     for (std::uint32_t level = levels; level >= 1; --level) {
         const Span across = level_span(plane.x0, plane.width, level), down = level_span(plane.y0, plane.height, level);
@@ -374,7 +366,7 @@ inline void inverse_colour_block (const std::int32_t* y0, const std::int32_t* y1
 
 /// Every pixel, a vector at a time; the last partial vector through a zeroed copy.
 template <std::uint32_t Channels>
-void FORWARD_COLOUR (const std::uint8_t* pixels, std::size_t count, std::int32_t* y0, std::int32_t* y1, std::int32_t* y2) noexcept
+void forward_colour (const std::uint8_t* pixels, std::size_t count, std::int32_t* y0, std::int32_t* y1, std::int32_t* y2) noexcept
 {
     const std::size_t lanes = hn::Lanes(D32()), whole = count - count % lanes;
     for (std::size_t at = 0; at < whole; at += lanes)
@@ -391,7 +383,7 @@ void FORWARD_COLOUR (const std::uint8_t* pixels, std::size_t count, std::int32_t
 }
 
 template <std::uint32_t Channels>
-void INVERSE_COLOUR (const std::int32_t* y0, const std::int32_t* y1, const std::int32_t* y2, std::uint8_t* pixels, std::size_t count) noexcept
+void inverse_colour (const std::int32_t* y0, const std::int32_t* y1, const std::int32_t* y2, std::uint8_t* pixels, std::size_t count) noexcept
 {
     const std::size_t lanes = hn::Lanes(D32()), whole = count - count % lanes;
     for (std::size_t at = 0; at < whole; at += lanes)
@@ -407,12 +399,13 @@ void INVERSE_COLOUR (const std::int32_t* y0, const std::int32_t* y1, const std::
     std::memcpy(pixels + whole * Channels, out, rest * Channels);
 }
 
-void FORWARD_COLOUR_3 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<COLOUR_CHANNELS_RGB>(p, n, a, b, c); }
-void FORWARD_COLOUR_4 (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { FORWARD_COLOUR<COLOUR_CHANNELS_RGBA>(p, n, a, b, c); }
-void INVERSE_COLOUR_3 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<COLOUR_CHANNELS_RGB>(a, b, c, p, n); }
-void INVERSE_COLOUR_4 (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { INVERSE_COLOUR<COLOUR_CHANNELS_RGBA>(a, b, c, p, n); }
-std::size_t STACK_VALUES (std::size_t width, std::size_t height) noexcept { return stack_values(width, height); }
+void forward_colour_rgb (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { forward_colour<COLOUR_CHANNELS_RGB>(p, n, a, b, c); }
+void forward_colour_rgba (const std::uint8_t* p, std::size_t n, std::int32_t* a, std::int32_t* b, std::int32_t* c) noexcept { forward_colour<COLOUR_CHANNELS_RGBA>(p, n, a, b, c); }
+void inverse_colour_rgb (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { inverse_colour<COLOUR_CHANNELS_RGB>(a, b, c, p, n); }
+void inverse_colour_rgba (const std::int32_t* a, const std::int32_t* b, const std::int32_t* c, std::uint8_t* p, std::size_t n) noexcept { inverse_colour<COLOUR_CHANNELS_RGBA>(a, b, c, p, n); }
+std::size_t scratch_values (std::size_t width, std::size_t height) noexcept { return stack_values(width, height); }
 
+} // namespace
 } // namespace HWY_NAMESPACE
 } // namespace SIMD
 } // namespace Iris
@@ -440,12 +433,12 @@ Result check_plane (const WaveletPlane& plane, std::uint32_t levels) noexcept
 }
 
 /// The working memory of the plane's largest (first) level, aligned for whole-vector loads.
-template <typename Transform>
+template <std::invocable<std::int32_t*> Transform>
 Result with_scratch (const WaveletPlane& plane, std::uint32_t levels, Transform&& transform) noexcept
 {
     const Result checked = check_plane(plane, levels);
     if (checked.failed() || levels == 0 || plane.width == 0 || plane.height == 0) return checked;
-    const std::size_t values = HWY_STATIC_DISPATCH(STACK_VALUES)(plane.width, plane.height);
+    const std::size_t values = HWY_STATIC_DISPATCH(scratch_values)(plane.width, plane.height);
     const auto scratch = hwy::AllocateAligned<std::int32_t>(values);   // null, not a throw, when refused
     if (!scratch)
         return Result::failure(Domain::IRIS_HEADERS, HeadersError::SIMD_ALLOCATION_FAILED,
@@ -471,42 +464,42 @@ Result check_colour (std::size_t bytes, std::uint32_t channels, std::size_t comp
 } // namespace
 
 // RTM Simd_01
-Result Forward_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept
+Result forward_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept
 {
     return with_scratch(plane, levels, [&plane, levels](std::int32_t* scratch) {
-        HWY_STATIC_DISPATCH(FORWARD_53)(plane, levels, scratch);
+        HWY_STATIC_DISPATCH(forward_53)(plane, levels, scratch);
     });
 }
 
 // RTM Simd_01
-Result Inverse_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept
+Result inverse_reversible_53 (const WaveletPlane& plane, std::uint32_t levels) noexcept
 {
     return with_scratch(plane, levels, [&plane, levels](std::int32_t* scratch) {
-        HWY_STATIC_DISPATCH(INVERSE_53)(plane, levels, scratch);
+        HWY_STATIC_DISPATCH(inverse_53)(plane, levels, scratch);
     });
 }
 
 // RTM Simd_02
-Result Forward_reversible_colour (std::span<const std::uint8_t> pixels, std::uint32_t channels, std::span<std::int32_t> y0,
+Result forward_reversible_colour (std::span<const std::uint8_t> pixels, std::uint32_t channels, std::span<std::int32_t> y0,
                                   std::span<std::int32_t> y1, std::span<std::int32_t> y2) noexcept
 {
     std::size_t count = 0;
     const Result checked = check_colour(pixels.size(), channels, std::min({y0.size(), y1.size(), y2.size()}), count);
     if (checked.failed()) return checked;
-    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(FORWARD_COLOUR_4)(pixels.data(), count, y0.data(), y1.data(), y2.data());
-    else HWY_STATIC_DISPATCH(FORWARD_COLOUR_3)(pixels.data(), count, y0.data(), y1.data(), y2.data());
+    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(forward_colour_rgba)(pixels.data(), count, y0.data(), y1.data(), y2.data());
+    else HWY_STATIC_DISPATCH(forward_colour_rgb)(pixels.data(), count, y0.data(), y1.data(), y2.data());
     return Result::success();
 }
 
 // RTM Simd_02
-Result Inverse_reversible_colour (std::span<const std::int32_t> y0, std::span<const std::int32_t> y1,
+Result inverse_reversible_colour (std::span<const std::int32_t> y0, std::span<const std::int32_t> y1,
                                   std::span<const std::int32_t> y2, std::span<std::uint8_t> pixels, std::uint32_t channels) noexcept
 {
     std::size_t count = 0;
     const Result checked = check_colour(pixels.size(), channels, std::min({y0.size(), y1.size(), y2.size()}), count);
     if (checked.failed()) return checked;
-    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(INVERSE_COLOUR_4)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
-    else HWY_STATIC_DISPATCH(INVERSE_COLOUR_3)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
+    if (channels == COLOUR_CHANNELS_RGBA) HWY_STATIC_DISPATCH(inverse_colour_rgba)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
+    else HWY_STATIC_DISPATCH(inverse_colour_rgb)(y0.data(), y1.data(), y2.data(), pixels.data(), count);
     return Result::success();
 }
 } // namespace SIMD

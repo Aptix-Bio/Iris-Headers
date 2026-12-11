@@ -19,6 +19,10 @@
 
 #include "IrisSIMDHtj2k.hpp"
 
+using Iris::SIMD::COLOUR_CHANNELS_RGB;
+using Iris::SIMD::COLOUR_CHANNELS_RGBA;
+using Iris::SIMD::COLOUR_OPAQUE;
+
 namespace {
 using Samples = std::vector<std::int32_t>;
 
@@ -98,7 +102,7 @@ constexpr std::uint32_t LEVELS[] = {1, 2, 3, 5};
 
 Samples forward (Samples samples, Shape shape, Origin origin, std::uint32_t levels)
 {
-    const Iris::Result result = Iris::SIMD::Forward_reversible_53({samples, shape.width, shape.height, origin.x0, origin.y0}, levels);
+    const Iris::Result result = Iris::SIMD::forward_reversible_53({samples, shape.width, shape.height, origin.x0, origin.y0}, levels);
     REQUIRE(result.succeeded());
     return samples;
 }
@@ -125,14 +129,14 @@ TEST_CASE("the inverse 5/3 wavelet returns exactly the samples the forward trans
                 const Samples source = random_samples(std::size_t{shape.width} * shape.height, seed++);
                 Samples coefficients = forward(source, shape, origin, levels);
                 INFO("shape " << shape.width << " x " << shape.height << ", origin (" << origin.x0 << ", " << origin.y0 << "), " << levels << " levels");
-                REQUIRE(Iris::SIMD::Inverse_reversible_53({coefficients, shape.width, shape.height, origin.x0, origin.y0}, levels).succeeded());
+                REQUIRE(Iris::SIMD::inverse_reversible_53({coefficients, shape.width, shape.height, origin.x0, origin.y0}, levels).succeeded());
                 CHECK(coefficients == source);
             }
     // A frame as a scanner writes one: 1,000 x 1,024, five levels, every origin parity.
     for (const Origin origin : ORIGINS) {
         const Samples source = random_samples(std::size_t{1000} * 1024, seed++);
         Samples coefficients = forward(source, {1000, 1024}, origin, 5);
-        REQUIRE(Iris::SIMD::Inverse_reversible_53({coefficients, 1000, 1024, origin.x0, origin.y0}, 5).succeeded());
+        REQUIRE(Iris::SIMD::inverse_reversible_53({coefficients, 1000, 1024, origin.x0, origin.y0}, 5).succeeded());
         CHECK(coefficients == source);
     }
 }
@@ -154,7 +158,7 @@ TEST_CASE("the 5/3 wavelet's known answers: floors and both parities", "[Simd_01
         const Samples y = forward(k.x, {width, 1}, {k.x0, 0}, 1);
         CHECK(y == k.y);
         Samples back = y;
-        REQUIRE(Iris::SIMD::Inverse_reversible_53({back, width, 1, k.x0, 0}, 1).succeeded());
+        REQUIRE(Iris::SIMD::inverse_reversible_53({back, width, 1, k.x0, 0}, 1).succeeded());
         CHECK(back == k.x);
     }
 }
@@ -162,16 +166,16 @@ TEST_CASE("the 5/3 wavelet's known answers: floors and both parities", "[Simd_01
 TEST_CASE("the 5/3 wavelet refuses a plane short of samples and more than 32 levels, naming the value", "[Simd_01]")
 {
     Samples samples(11);
-    const Iris::Result short_plane = Iris::SIMD::Forward_reversible_53({samples, 4, 3, 0, 0}, 1);
+    const Iris::Result short_plane = Iris::SIMD::forward_reversible_53({samples, 4, 3, 0, 0}, 1);
     CHECK(short_plane.failed());
     CHECK(short_plane.code_as<Iris::HeadersError>() == Iris::HeadersError::SIMD_INVALID_ARGUMENT);
     CHECK(short_plane.message.find("11 were given") != std::string::npos);
     Samples whole(12);
-    const Iris::Result too_deep = Iris::SIMD::Inverse_reversible_53({whole, 4, 3, 0, 0}, 33);
+    const Iris::Result too_deep = Iris::SIMD::inverse_reversible_53({whole, 4, 3, 0, 0}, 33);
     CHECK(too_deep.failed());
     CHECK(too_deep.message.find("33 levels") != std::string::npos);
-    CHECK(Iris::SIMD::Forward_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());   // 0 levels: unchanged
-    CHECK(Iris::SIMD::Inverse_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());
+    CHECK(Iris::SIMD::forward_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());   // 0 levels: unchanged
+    CHECK(Iris::SIMD::inverse_reversible_53({whole, 4, 3, 0, 0}, 0).succeeded());
     CHECK(whole == Samples(12));
 }
 
@@ -180,8 +184,8 @@ TEST_CASE("the 5/3 wavelet leaves an empty plane as it is, at any level count", 
     Samples none;
     for (const auto [width, height] : {std::pair{0U, 5U}, std::pair{5U, 0U}, std::pair{0U, 0U}}) {
         INFO(width << " x " << height);
-        CHECK(Iris::SIMD::Forward_reversible_53({none, width, height, 1, 1}, 3).succeeded());
-        CHECK(Iris::SIMD::Inverse_reversible_53({none, width, height, 1, 1}, 3).succeeded());
+        CHECK(Iris::SIMD::forward_reversible_53({none, width, height, 1, 1}, 3).succeeded());
+        CHECK(Iris::SIMD::inverse_reversible_53({none, width, height, 1, 1}, 3).succeeded());
     }
 }
 
@@ -207,9 +211,9 @@ void every_triple (std::uint32_t channels)
             pixel[0] = static_cast<std::uint8_t>(r);
             pixel[1] = static_cast<std::uint8_t>(at / 256);
             pixel[2] = static_cast<std::uint8_t>(at % 256);
-            if (channels == 4) pixel[3] = static_cast<std::uint8_t>(at % 7);
+            if (channels == COLOUR_CHANNELS_RGBA) pixel[COLOUR_CHANNELS_RGB] = static_cast<std::uint8_t>(at % 7);   // an alpha the transform reads past
         }
-        REQUIRE(Iris::SIMD::Forward_reversible_colour(pixels, channels, y0, y1, y2).succeeded());
+        REQUIRE(Iris::SIMD::forward_reversible_colour(pixels, channels, y0, y1, y2).succeeded());
         std::size_t wrong = 0;
         for (std::size_t at = 0; at < PER_RED; ++at) {
             std::int32_t y[3];
@@ -218,10 +222,10 @@ void every_triple (std::uint32_t channels)
         }
         INFO("red " << r << ", " << channels << " channels");
         REQUIRE(wrong == 0);
-        REQUIRE(Iris::SIMD::Inverse_reversible_colour(y0, y1, y2, back, channels).succeeded());
+        REQUIRE(Iris::SIMD::inverse_reversible_colour(y0, y1, y2, back, channels).succeeded());
         for (std::size_t at = 0; at < PER_RED; ++at) {
-            for (std::uint32_t c = 0; c < 3; ++c) REQUIRE(back[at * channels + c] == pixels[at * channels + c]);
-            if (channels == 4) REQUIRE(back[at * channels + 3] == 255);   // written opaque
+            for (std::uint32_t c = 0; c < COLOUR_CHANNELS_RGB; ++c) REQUIRE(back[at * channels + c] == pixels[at * channels + c]);
+            if (channels == COLOUR_CHANNELS_RGBA) REQUIRE(back[at * channels + COLOUR_CHANNELS_RGB] == COLOUR_OPAQUE);
         }
     }
 }
@@ -229,15 +233,15 @@ void every_triple (std::uint32_t channels)
 
 TEST_CASE("the reversible colour transform gives T.800's components for every 8-bit triple and returns it", "[Simd_02]")
 {
-    every_triple(3);
-    every_triple(4);
+    every_triple(COLOUR_CHANNELS_RGB);
+    every_triple(COLOUR_CHANNELS_RGBA);
 }
 
 TEST_CASE("the reversible colour transform's known answer: a floor of a negative quarter", "[Simd_02]")
 {
     const std::vector<std::uint8_t> red {255, 0, 0};
     Samples y0(1), y1(1), y2(1);
-    REQUIRE(Iris::SIMD::Forward_reversible_colour(red, 3, y0, y1, y2).succeeded());
+    REQUIRE(Iris::SIMD::forward_reversible_colour(red, COLOUR_CHANNELS_RGB, y0, y1, y2).succeeded());
     CHECK(y0[0] == -65);   // floor(-257 / 4); rounding toward zero gives -64
     CHECK(y1[0] == 0);
     CHECK(y2[0] == 255);
@@ -245,16 +249,16 @@ TEST_CASE("the reversible colour transform's known answer: a floor of a negative
 
 TEST_CASE("the reversible colour transform handles every pixel count, the last partial vector included", "[Simd_02]")
 {
-    for (const std::uint32_t channels : {3U, 4U})
+    for (const std::uint32_t channels : {COLOUR_CHANNELS_RGB, COLOUR_CHANNELS_RGBA})
         for (std::size_t count = 1; count <= 67; ++count) {
             std::vector<std::uint8_t> pixels(count * channels), back(count * channels);
             std::mt19937 draw(static_cast<std::uint32_t>(count));
             for (auto& value : pixels) value = static_cast<std::uint8_t>(draw());
-            if (channels == 4)
-                for (std::size_t at = 3; at < pixels.size(); at += 4) pixels[at] = Iris::SIMD::COLOUR_OPAQUE;   // what the inverse writes
+            if (channels == COLOUR_CHANNELS_RGBA)
+                for (std::size_t at = COLOUR_CHANNELS_RGB; at < pixels.size(); at += COLOUR_CHANNELS_RGBA) pixels[at] = COLOUR_OPAQUE;   // what the inverse writes
             Samples y0(count), y1(count), y2(count);
-            REQUIRE(Iris::SIMD::Forward_reversible_colour(pixels, channels, y0, y1, y2).succeeded());
-            REQUIRE(Iris::SIMD::Inverse_reversible_colour(y0, y1, y2, back, channels).succeeded());
+            REQUIRE(Iris::SIMD::forward_reversible_colour(pixels, channels, y0, y1, y2).succeeded());
+            REQUIRE(Iris::SIMD::inverse_reversible_colour(y0, y1, y2, back, channels).succeeded());
             INFO(count << " pixels of " << channels << " channels");
             CHECK(back == pixels);
         }
@@ -264,10 +268,10 @@ TEST_CASE("the reversible colour transform refuses other channel counts, part pi
 {
     const std::vector<std::uint8_t> six(6);
     Samples two(2), one(1);
-    const Iris::Result channels = Iris::SIMD::Forward_reversible_colour(six, 2, two, two, two);
+    const Iris::Result channels = Iris::SIMD::forward_reversible_colour(six, COLOUR_CHANNELS_RGB - 1, two, two, two);
     CHECK(channels.code_as<Iris::HeadersError>() == Iris::HeadersError::SIMD_INVALID_ARGUMENT);
     CHECK(channels.message.find("2 channels") != std::string::npos);
-    CHECK(Iris::SIMD::Forward_reversible_colour(six, 4, two, two, two).message.find("6 bytes") != std::string::npos);
+    CHECK(Iris::SIMD::forward_reversible_colour(six, COLOUR_CHANNELS_RGBA, two, two, two).message.find("6 bytes") != std::string::npos);
     std::vector<std::uint8_t> out(6);
-    CHECK(Iris::SIMD::Inverse_reversible_colour(two, one, two, out, 3).message.find("1 values for 2 pixels") != std::string::npos);
+    CHECK(Iris::SIMD::inverse_reversible_colour(two, one, two, out, COLOUR_CHANNELS_RGB).message.find("1 values for 2 pixels") != std::string::npos);
 }
