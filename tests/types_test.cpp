@@ -704,3 +704,23 @@ TEST_CASE("File vocabulary: enumerator values and on-disk widths are unchanged b
     CHECK(info.encoding == Iris::IMAGE_ENCODING_UNDEFINED);
     CHECK(info.orientation == Iris::ORIENTATION_0);
 }
+
+TEST_CASE("LayerExtent: a layer's focal planes default to one and are as wide as the file's Z_PLANES", "[Format_01]") {
+    // ZPlanes_5.1: the opener writes each layer's Z_PLANES here, so a reader learns a Z-stack's
+    // planes from the slide's extent before any tile is read. IFE spec/ife_fields.json gives
+    // Z_PLANES as a u16 on the layer extent entry, so the member is the same width and a count
+    // from the file fits it unchanged.
+    CHECK(std::is_same_v<decltype(Iris::LayerExtent::zPlanes), std::uint16_t>);
+    // A layer nobody filled is a single-plane layer: a zero would make a loop over the planes
+    // draw nothing, and the file's zero (or a 1.0 file's absent field) also means one plane.
+    const Iris::LayerExtent unfilled;
+    CHECK(unfilled.zPlanes == 1);
+    // Designated initializers in declaration order, as the consumers write them, set the planes
+    // and leave every other member as given.
+    const Iris::LayerExtent stacked{.xTiles = 3, .yTiles = 2, .zPlanes = 5, .scale = 0.5f, .downsample = 2.f};
+    CHECK(stacked.xTiles == 3);
+    CHECK(stacked.yTiles == 2);
+    CHECK(stacked.zPlanes == 5);
+    CHECK(stacked.scale == 0.5f);
+    CHECK(stacked.downsample == 2.f);
+}

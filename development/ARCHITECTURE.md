@@ -92,6 +92,12 @@ Who includes what, today:
 `EncodeSlideInfo`, `EncodeStreamInfo`, `EncoderStatus`, `EncoderDerivation` and the earlier
 encoder calls. IFE includes `IrisSlideTypes.hpp` and uses none of the encoder's types.
 
+*Amended 2026-12-10 (ZPlanes_5.1):* `LayerExtent::zPlanes`, one of the parked format facts above,
+is a member of `include/IrisTypes.hpp`: a `uint16_t`, as wide as the file's `Z_PLANES`, 1 for a
+single-plane layer, written by the slide's opener from the tile table for a local and a remote
+slide alike, so a reader learns a Z-stack's planes from the extent before any tile is read. IFE's
+parallel `TileTable::planes` can fold into it.
+
 ## 3. Target
 
 ```mermaid

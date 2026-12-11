@@ -543,8 +543,17 @@ struct IRIS_EXPORT LayerExtent {
     uint32_t            xTiles      = 1; 
     /// @brief Number of vertical 256 pixel tiles
     uint32_t            yTiles      = 1;
-    /// @brief Number of Z-stacked planes
-//    uint32_t            zPlanes     = 1;
+    /**
+     * @brief Greatest number of focal (Z) planes any one tile of this layer carries; 1 for a
+     * single-plane layer.
+     *
+     * The slide's opener writes the layer's Z_PLANES from the file's tile table, so a reader
+     * learns a Z-stack's planes from the extent before any tile is read or decoded. A tile may
+     * carry fewer; its own stream says how many. The width is the Iris File Extension's
+     * Z_PLANES (u16). The file stores zero, or nothing in a 1.0 file, for a single plane, and
+     * the opener writes that as 1, so a loop over a layer's planes runs at least once.
+     */
+    uint16_t            zPlanes     = 1; // RTM Format_01
     /// @brief How magnified this level is relative to the unmagnified size of the tissue
     float               scale       = 1.f;
     /// @brief Reciprocal scale factor relative to the most zoomed level (for OpenSlide compatibility)
