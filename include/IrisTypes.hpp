@@ -140,6 +140,8 @@ enum class HeadersError : std::uint32_t {
     MEMORY_INVALID_ARGUMENT,
     MEMORY_SYSTEM_ERROR,
     MEMORY_EXCEPTION,
+    SIMD_INVALID_ARGUMENT,      // RTM Simd_01, Simd_02: a kernel refused its arguments, naming the value
+    SIMD_ALLOCATION_FAILED,     // RTM Simd_01: a kernel's working memory could not be allocated
 };
 /// A project's error enumeration: scoped, and fitting in a Result's 32-bit code.
 template <class Code>
