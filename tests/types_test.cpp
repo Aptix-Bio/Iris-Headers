@@ -582,7 +582,7 @@ TEST_CASE("Encoding matches IFE's tile_encodings value for value: AV1 holds 3, a
     STATIC_CHECK(IrisSlide::IMAGE_ENCODING_AVIF == 3);
 }
 
-TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named defaults", "[Format_07]") {
+TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named defaults, leaving the encoder its tuning", "[Format_07]") {
     // EncoderSurface_5.6 (decided 2026-11-27): Iris-Slide's encoder is made from an EncoderDesc by
     // create_encoder(const EncoderDesc&, Encoder&). Its attribute pairs are the caller's, with
     // their format and version, as a slide's Metadata reads them back (EncodeSlideInfoAttributes_5.5,
@@ -602,9 +602,13 @@ TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named d
     STATIC_CHECK(IrisSlide::EFFORT_MIN == 0);
     STATIC_CHECK(IrisSlide::EFFORT_MAX == 6);
     STATIC_CHECK(IrisSlide::EFFORT_DEFAULT == IrisSlide::EFFORT_MIN);
-    CHECK(desc.encoding == IrisSlide::TILE_ENCODING_JPEG);
-    CHECK(desc.quality == IrisSlide::QUALITY_DEFAULT);
-    CHECK(desc.subsampling == IrisSlide::SUBSAMPLE_DEFAULT);
+    // EncoderTuningInSlide_5.14 (decided 2026-12-12): the tile encoding, its quality and its subsampling are the encoder's
+    // tuning, so the header leaves each unset, a value that asks the encoder for its own, as MEMORY_BUDGET_DEFAULT does.
+    STATIC_CHECK(IrisSlide::QUALITY_ENCODER_DEFAULT == 0);
+    STATIC_CHECK(std::is_same_v<decltype(IrisSlide::EncoderDesc::subsampling), std::optional<IrisSlide::Subsampling>>);
+    CHECK(desc.encoding == IrisSlide::TILE_ENCODING_UNDEFINED);
+    CHECK(desc.quality == IrisSlide::QUALITY_ENCODER_DEFAULT);
+    CHECK_FALSE(desc.subsampling.has_value());
     CHECK(desc.memory_budget == IrisSlide::MEMORY_BUDGET_DEFAULT);
     CHECK(desc.layer_step == IrisSlide::LAYER_STEP_DEFAULT);
     CHECK(desc.effort == IrisSlide::EFFORT_DEFAULT);

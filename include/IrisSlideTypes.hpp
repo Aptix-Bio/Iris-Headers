@@ -30,6 +30,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <thread>
 #include "IrisTypes.hpp"
@@ -218,6 +219,9 @@ struct IRIS_EXPORT CacheStoreInfo {
 /// encoder's quality scale for AV1 tiles and AVIF associated images
 using               Quality                 = uint16_t;
 constexpr Quality   QUALITY_DEFAULT         = 90;
+/// The quality that asks the encoder for its own (decided 2026-12-12): an encode's tile quality is the encoder's
+/// tuning, so EncoderDesc names none. 0 is outside every encoding's range, so no caller means it as a quality.
+constexpr Quality   QUALITY_ENCODER_DEFAULT = 0;
 
 /// Available Chroma-Subsampling options. More information at:
 /// https://en.wikipedia.org/wiki/Chroma_subsampling
@@ -247,12 +251,15 @@ constexpr Effort    EFFORT_DEFAULT          = EFFORT_MIN;
 /// What to encode, where and how (EncoderSurface_5.6, decided 2026-11-27): the encoder reads
 /// the slide at `source`, derives every lower layer by a 2x bicubic reduction, and writes
 /// <source stem>.<encoding>.iris into `destination`. Made into an Encoder by create_encoder.
+/// The tile encoding, its quality and its subsampling are the encoder's tuning (EncoderTuningInSlide_5.14, decided 2026-12-12), so each is left
+/// unset here, a value that asks the encoder for its own, as MEMORY_BUDGET_DEFAULT does for the budget: the encoder
+/// states its defaults, and a caller that names one keeps it.
 struct IRIS_EXPORT EncoderDesc {
     std::filesystem::path source;                         ///< the slide: a DICOM whole-slide instance (JPEG, JPEG 2000 or HTJ2K frames)
     std::filesystem::path destination;                    ///< the folder the .iris file is written to
-    Encoding        encoding      = TILE_ENCODING_JPEG;   ///< the IFE tile encoding written
-    Quality         quality       = QUALITY_DEFAULT;      ///< tile quality, 1-100
-    Subsampling     subsampling   = SUBSAMPLE_DEFAULT;    ///< chroma subsampling; AV1 tiles are 4:2:0 alone, so an AV1 caller sets SUBSAMPLE_420 (Iris-Slide's command line and Python do when none is named) and the encoder refuses another
+    Encoding        encoding      = TILE_ENCODING_UNDEFINED;   ///< the IFE tile encoding written; TILE_ENCODING_UNDEFINED asks the encoder for its own
+    Quality         quality       = QUALITY_ENCODER_DEFAULT;   ///< tile quality, 1-100; QUALITY_ENCODER_DEFAULT asks the encoder for its own
+    std::optional<Subsampling> subsampling;               ///< chroma subsampling; empty asks the encoder for its encoding's own. AV1 tiles are 4:2:0 alone, and the encoder refuses another
     std::uint64_t   memory_budget = MEMORY_BUDGET_DEFAULT;   ///< the most held at once; MEMORY_BUDGET_DEFAULT is half of physical memory, less under memory pressure
     std::uint32_t   concurrency   = std::max(1u, std::thread::hardware_concurrency());   ///< worker threads, at least 1
     /// The scale between written layers: 2, 4, 8 … Layers are derived 2x at a time and every
