@@ -248,6 +248,16 @@ constexpr Effort    EFFORT_MAX              = 6;
 constexpr Effort    EFFORT_DEFAULT          = EFFORT_MIN;
 
 // RTM Format_07
+/// The order an encode writes its tiles into the file (TileWriteOrder_5.15, decided 2026-12-13). ROW_ORDER writes each
+/// layer's rows in the encoder's schedule, so a slide is the same bytes every run and a row of tiles is one range of the
+/// file, which a reader fetching from a bucket store reads in one request; COMPLETION_ORDER writes each tile as soon as it
+/// is made, for an encode the write limits. Both write the same tiles.
+enum class TileWriteOrder : std::uint8_t {
+    ROW_ORDER,
+    COMPLETION_ORDER,
+};
+
+// RTM Format_07
 /// What to encode, where and how (EncoderSurface_5.6, decided 2026-11-27): the encoder reads
 /// the slide at `source`, derives every lower layer by a 2x bicubic reduction, and writes
 /// <source stem>.<encoding>.iris into `destination`. Made into an Encoder by create_encoder.
@@ -266,6 +276,7 @@ struct IRIS_EXPORT EncoderDesc {
     /// log2(layer_step)-th is written, down to one that fits one tile.
     std::uint32_t   layer_step    = LAYER_STEP_DEFAULT;
     Effort          effort        = EFFORT_DEFAULT;       ///< EFFORT_MIN (fastest) to EFFORT_MAX (smallest)
+    TileWriteOrder  write_order   = TileWriteOrder::ROW_ORDER;   ///< the tiles in row order, or as each is made
     /// The slide's attribute pairs as the caller states them: key text, value text, their format
     /// and that format's version, written as the slide's one attributes block. The encoder checks
     /// only what IFE requires of the bytes (ASCII keys, UTF-8 values, sizes). Empty attributes

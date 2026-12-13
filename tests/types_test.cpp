@@ -613,6 +613,11 @@ TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named d
     CHECK(desc.layer_step == IrisSlide::LAYER_STEP_DEFAULT);
     CHECK(desc.effort == IrisSlide::EFFORT_DEFAULT);
     CHECK(desc.concurrency >= 1);   // at least one worker, whatever the machine reports
+    // TileWriteOrder_5.15 (decided 2026-12-13): the tiles in row order unless the caller asks for completion order, so a
+    // slide is the same bytes every run and a row is one range of the file.
+    STATIC_CHECK(std::is_same_v<decltype(IrisSlide::EncoderDesc::write_order), IrisSlide::TileWriteOrder>);
+    STATIC_CHECK(IrisSlide::TileWriteOrder::ROW_ORDER != IrisSlide::TileWriteOrder::COMPLETION_ORDER);
+    CHECK(desc.write_order == IrisSlide::TileWriteOrder::ROW_ORDER);
     const IrisSlide::EncoderProgress progress;
     CHECK(progress.state == IrisSlide::EncoderState::READY);
 }
