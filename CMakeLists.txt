@@ -71,7 +71,7 @@ endif()
 
 if (IRIS_HEADERS_BUILD_TESTS)
     # The SIMD kernels need Highway at the floor or later: an installed one if it is there, else
-    # the pinned release, built here, so a CI cell needs no package of its own (Htj2kTransforms_10;
+    # the pinned release, built here, so a CI cell needs no package of its own (SimdTestsInCi_10.6;
     # the archive's SHA-256 read 2026-12-11 from the copy vcpkg verified, the release Iris-Slide pins).
     find_package(hwy ${IRIS_DEP_HWY_MIN} QUIET)
     if (NOT hwy_FOUND)
@@ -99,15 +99,6 @@ if (IRIS_HEADERS_BUILD_TESTS)
     target_compile_definitions(IrisSIMDTests PRIVATE IRIS_EXPORT_API=true)
     target_link_libraries(IrisSIMDTests PRIVATE IrisHeaders hwy::hwy)
     add_test(NAME IrisSIMDTests COMMAND IrisSIMDTests)
-    # RTM Simd_01, Simd_02: the HTJ2K kernels (Htj2kTransforms_10), their own source and target
-    # (CONTRIBUTING.md rule 14), checked against T.800's equations.
-    add_executable(IrisSIMDHtj2kTests
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/simd_htj2k_test.cpp
-        ${IRIS_SOURCE_DIR}/IrisSIMDHtj2k.cpp)
-    target_include_directories(IrisSIMDHtj2kTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/priv)
-    target_compile_definitions(IrisSIMDHtj2kTests PRIVATE IRIS_EXPORT_API=true)
-    target_link_libraries(IrisSIMDHtj2kTests PRIVATE IrisHeaders hwy::hwy Catch2::Catch2WithMain)
-    catch_discover_tests(IrisSIMDHtj2kTests)
 endif()
 
 if (${PROJECT_IS_TOP_LEVEL})

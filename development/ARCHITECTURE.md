@@ -92,6 +92,11 @@ Who includes what, today:
 `EncodeSlideInfo`, `EncodeStreamInfo`, `EncoderStatus`, `EncoderDerivation` and the earlier
 encoder calls. IFE includes `IrisSlideTypes.hpp` and uses none of the encoder's types.
 
+*Amended 2026-12-14 (EncoderApiMoved_3.8, decided that day by the maintainer: "Move EncoderDesc to Iris-Slide now"):*
+the encoder's types (`EncoderDesc`, `EncoderState`, `EncoderProgress`, `Quality`, `Subsampling`, `Effort`,
+`TileWriteOrder` and their defaults), its `Encoder` handle and its five calls leave this repository for Iris-Slide, the
+one repository that uses them, as §4 asks of a single library's descriptor.
+
 *Amended 2026-12-10 (ZPlanes_5.1):* `LayerExtent::zPlanes`, one of the parked format facts above,
 is a member of `include/IrisTypes.hpp`: a `uint16_t`, as wide as the file's `Z_PLANES`, 1 for a
 single-plane layer, written by the slide's opener from the tile table for a local and a remote
@@ -134,7 +139,10 @@ the reversible 5/3 wavelet and the reversible colour transform, exact against T.
 tested here on every CI cell (PIPELINE.md rule 4); Iris-Slide, which links OpenJPEG, compares them
 with it as a second implementation. No
 consumer reads HTJ2K through a scalar codec: the CPU path is these kernels. `cmake/dependencies.cmake`
-still moves.
+still moves. *Amended 2026-12-14 (KernelsRemoved_10.10):* the HTJ2K kernels left for Iris-HTJ2K
+(Aptix-Bio/Iris-HTJ2K) on 2026-12-12, which Iris-Slide now pins, so `priv/IrisSIMDHtj2k.hpp`,
+`src/IrisSIMDHtj2k.cpp` and `tests/simd_htj2k_test.cpp` are removed here; `HeadersError`'s
+`SIMD_INVALID_ARGUMENT` and `SIMD_ALLOCATION_FAILED` stay, the codes Iris-HTJ2K's kernels return.
 
 What stays, modernized:
 

@@ -8,7 +8,6 @@
 
 #ifndef IrisSlideCore_h
 #define IrisSlideCore_h
-#include <filesystem>
 #include <string>
 
 #include "IrisSlideTypes.hpp"
@@ -70,27 +69,5 @@ IRIS_EXPORT Buffer read_cache_entry         (const SlideTileReadInfo&) noexcept;
 /// Write data into a Iris File Cache disk entry. It can be compressed to disk or simply copied in a bytestream form.
 IRIS_EXPORT Result cache_store_entry        (const CacheStoreInfo&) noexcept;
 
-//  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ //
-//      Slide Encoder                                                       //
-//  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ //
-// RTM Format_07
-/// An encoder for desc.source, written through @p encoder. Refuses, naming the value: a source no
-/// source kind reads, an encoding the encoder does not write, a quality outside 1-100, a destination
-/// that is not a folder, a layer step that is not a power of two from 2, a memory budget below the
-/// slide's smallest working set, and attributes IFE cannot hold or that are not METADATA_I2S.
-IRIS_EXPORT Result create_encoder           (const EncoderDesc& desc, Encoder& encoder) noexcept;
-
-/// Starts the encode on the encoder's own threads and returns. Refuses an encoder that is not READY.
-IRIS_EXPORT Result dispatch_encoder         (const Encoder&) noexcept;
-
-/// A snapshot of the encode.
-IRIS_EXPORT Result encoder_progress         (const Encoder&, EncoderProgress& progress) noexcept;
-
-/// Stops an ACTIVE encode; it ends INTERRUPTED and leaves no file.
-IRIS_EXPORT Result interrupt_encoder        (const Encoder&) noexcept;
-
-/// The file name an encode of @p source in @p encoding writes, <source stem>.<encoding>.iris.
-IRIS_EXPORT Result encoder_output_name      (const std::filesystem::path& source, Encoding encoding,
-                                             std::string& name) noexcept;
 }
 #endif /* IrisSlideCore_h */
