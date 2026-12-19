@@ -122,6 +122,17 @@ TEST_CASE("Result: Iris-Headers' own failures name their domain and code", "[Res
     CHECK(refused.message.find("capacity is zero") != std::string::npos);
 }
 
+// RTM Vocabulary_07, Vocabulary_08: a Result carries its code as a number, so a code added between two others would give
+// every consumer's later codes new meanings; the GPU's allocation failure is appended after the kernels' two codes.
+TEST_CASE("Result: Iris-Headers' codes keep their numbers, the GPU's allocation failure appended", "[Result][Vocabulary_07][Vocabulary_08]") {
+    constexpr std::uint32_t SIMD_INVALID_ARGUMENT_CODE  = 6;
+    constexpr std::uint32_t SIMD_ALLOCATION_FAILED_CODE = 7;
+    constexpr std::uint32_t GPU_ALLOCATION_FAILED_CODE  = 8;
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::SIMD_INVALID_ARGUMENT) == SIMD_INVALID_ARGUMENT_CODE);
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::SIMD_ALLOCATION_FAILED) == SIMD_ALLOCATION_FAILED_CODE);
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::GPU_ALLOCATION_FAILED) == GPU_ALLOCATION_FAILED_CODE);
+}
+
 TEST_CASE("Result: the codec's failures carry its own domain and code", "[Result]") {
     static_assert(Iris::ResultCode<IrisSlide::SlideError>);
     const Iris::Result result = Iris::Result::failure(Iris::Domain::IRIS_SLIDE,
@@ -580,37 +591,6 @@ TEST_CASE("Encoding matches IFE's tile_encodings value for value: AV1 holds 3, a
     STATIC_CHECK(IrisSlide::TILE_ENCODING_AV1 == 3);
     STATIC_CHECK(static_cast<int>(IrisSlide::CACHE_ENCODING_AV1) == static_cast<int>(IrisSlide::TILE_ENCODING_AV1));
     STATIC_CHECK(IrisSlide::IMAGE_ENCODING_AVIF == 3);
-}
-
-TEST_CASE("EncoderDesc carries the caller's attributes and the encoder's named defaults", "[Format_07]") {
-    // EncoderSurface_5.6 (decided 2026-11-27): Iris-Slide's encoder is made from an EncoderDesc by
-    // create_encoder(const EncoderDesc&, Encoder&). Its attribute pairs are the caller's, with
-    // their format and version, as a slide's Metadata reads them back (EncodeSlideInfoAttributes_5.5,
-    // decided 2026-11-25), empty, unversioned (0) by default; every other default is a named
-    // constant, whose decided value (2026-11-27) is checked here, so a change to it fails.
-    STATIC_CHECK(std::is_same_v<decltype(IrisSlide::EncoderDesc::attributes), IrisSlide::Attributes>);
-    STATIC_CHECK(std::is_same_v<decltype(IrisSlide::EncoderDesc::source), std::filesystem::path>);
-    const IrisSlide::EncoderDesc desc;
-    CHECK(desc.attributes.empty());
-    CHECK(desc.attributes.type == IrisSlide::METADATA_UNDEFINED);
-    CHECK(desc.attributes.version == 0);
-    STATIC_CHECK(IrisSlide::QUALITY_DEFAULT == 90);
-    STATIC_CHECK(IrisSlide::SUBSAMPLE_DEFAULT == IrisSlide::SUBSAMPLE_422);
-    STATIC_CHECK(IrisSlide::MEMORY_BUDGET_DEFAULT == 0);   // 0 asks the encoder for half of physical memory
-    STATIC_CHECK(IrisSlide::LAYER_STEP_DEFAULT == 2);
-    // EncoderEffort_5.7 (decided 2026-11-27): how hard the encoder works, the fastest by default.
-    STATIC_CHECK(IrisSlide::EFFORT_MIN == 0);
-    STATIC_CHECK(IrisSlide::EFFORT_MAX == 6);
-    STATIC_CHECK(IrisSlide::EFFORT_DEFAULT == IrisSlide::EFFORT_MIN);
-    CHECK(desc.encoding == IrisSlide::TILE_ENCODING_JPEG);
-    CHECK(desc.quality == IrisSlide::QUALITY_DEFAULT);
-    CHECK(desc.subsampling == IrisSlide::SUBSAMPLE_DEFAULT);
-    CHECK(desc.memory_budget == IrisSlide::MEMORY_BUDGET_DEFAULT);
-    CHECK(desc.layer_step == IrisSlide::LAYER_STEP_DEFAULT);
-    CHECK(desc.effort == IrisSlide::EFFORT_DEFAULT);
-    CHECK(desc.concurrency >= 1);   // at least one worker, whatever the machine reports
-    const IrisSlide::EncoderProgress progress;
-    CHECK(progress.state == IrisSlide::EncoderState::READY);
 }
 
 // Whether an encoding enumeration declares the GPU block encodings, which a

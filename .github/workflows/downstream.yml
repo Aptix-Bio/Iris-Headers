@@ -117,7 +117,7 @@ jobs:
       - name: Install Ninja (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ninja-build
-      # The SIMD kernels' tests too (Htj2kTransforms_10), Highway fetched at its pinned release.
+      # The SIMD tests too, Highway fetched at its pinned release.
       - name: Build and run the type tests and the SIMD tests
         env:
           CONFIGURE: ${{ matrix.configure }}

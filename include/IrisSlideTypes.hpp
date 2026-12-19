@@ -27,11 +27,8 @@
 #define IrisSlideTypes_h
 // Codec types rely upon the Iris Core types
 // and the Core types header must be included.
-#include <algorithm>
 #include <cstdint>
-#include <filesystem>
 #include <string>
-#include <thread>
 #include "IrisTypes.hpp"
 #include "IrisFileTypes.hpp"
 namespace   Iris {
@@ -101,13 +98,6 @@ using       Slide           = std::shared_ptr<class Slide_t>;
  */
 using       Cache           = std::shared_ptr<class Cache_t>;
 
-/**
- * @brief Encodes one whole-slide image, a DICOM whole-slide instance, as an Iris file (IFE),
- * on the worker threads its EncoderDesc names.
- *
- * Made by create_encoder from an EncoderDesc, dispatched once, followed with encoder_progress.
- */
-using       Encoder         = std::shared_ptr<class Encoder_t>;
 
 // Additional types
 using       Version         = Iris::Version;
@@ -213,81 +203,5 @@ struct IRIS_EXPORT CacheStoreInfo {
     CacheDataAccess accessType              = CACHE_ACCESS_COMPRESS_TILE;
 };
 
-// MARK: - ENCODER TYPE DEFINITIONS
-/// Encoding quality [0-100]: JPEG quality for JPEG tiles and images, and the
-/// encoder's quality scale for AV1 tiles and AVIF associated images
-using               Quality                 = uint16_t;
-constexpr Quality   QUALITY_DEFAULT         = 90;
-
-/// Available Chroma-Subsampling options. More information at:
-/// https://en.wikipedia.org/wiki/Chroma_subsampling
-enum IRIS_EXPORT Subsampling : uint8_t {
-    SUBSAMPLE_444, // Lossless
-    SUBSAMPLE_422,
-    SUBSAMPLE_420,
-    SUBSAMPLE_DEFAULT                       = SUBSAMPLE_422,
-};
-
-// RTM Format_07
-/// The scale between an encode's written layers when the caller names none (decided 2026-11-27).
-constexpr std::uint32_t LAYER_STEP_DEFAULT  = 2;
-/// The memory budget that asks the encoder for its own default, half of the machine's physical
-/// memory, held lower while the system reports memory pressure (decided 2026-11-27): the encoder
-/// reads the machine, so the header names no size.
-constexpr std::uint64_t MEMORY_BUDGET_DEFAULT = 0;
-/// How hard the encoder works on each tile, from EFFORT_MIN, the fastest, to EFFORT_MAX, the
-/// slowest and smallest at the same quality (decided 2026-11-27, EncoderEffort_5.7). An encoding
-/// with a speed setting (AV1) takes the whole range; one without (JPEG) takes EFFORT_MIN alone.
-using               Effort                  = std::uint8_t;
-constexpr Effort    EFFORT_MIN              = 0;
-constexpr Effort    EFFORT_MAX              = 6;
-constexpr Effort    EFFORT_DEFAULT          = EFFORT_MIN;
-
-// RTM Format_07
-/// What to encode, where and how (EncoderSurface_5.6, decided 2026-11-27): the encoder reads
-/// the slide at `source`, derives every lower layer by a 2x bicubic reduction, and writes
-/// <source stem>.<encoding>.iris into `destination`. Made into an Encoder by create_encoder.
-struct IRIS_EXPORT EncoderDesc {
-    std::filesystem::path source;                         ///< the slide: a DICOM whole-slide instance (JPEG, JPEG 2000 or HTJ2K frames)
-    std::filesystem::path destination;                    ///< the folder the .iris file is written to
-    Encoding        encoding      = TILE_ENCODING_JPEG;   ///< the IFE tile encoding written
-    Quality         quality       = QUALITY_DEFAULT;      ///< tile quality, 1-100
-    Subsampling     subsampling   = SUBSAMPLE_DEFAULT;    ///< chroma subsampling; AV1 tiles are 4:2:0 alone, so an AV1 caller sets SUBSAMPLE_420 (Iris-Slide's command line and Python do when none is named) and the encoder refuses another
-    std::uint64_t   memory_budget = MEMORY_BUDGET_DEFAULT;   ///< the most held at once; MEMORY_BUDGET_DEFAULT is half of physical memory, less under memory pressure
-    std::uint32_t   concurrency   = std::max(1u, std::thread::hardware_concurrency());   ///< worker threads, at least 1
-    /// The scale between written layers: 2, 4, 8 … Layers are derived 2x at a time and every
-    /// log2(layer_step)-th is written, down to one that fits one tile.
-    std::uint32_t   layer_step    = LAYER_STEP_DEFAULT;
-    Effort          effort        = EFFORT_DEFAULT;       ///< EFFORT_MIN (fastest) to EFFORT_MAX (smallest)
-    /// The slide's attribute pairs as the caller states them: key text, value text, their format
-    /// and that format's version, written as the slide's one attributes block. The encoder checks
-    /// only what IFE requires of the bytes (ASCII keys, UTF-8 values, sizes). Empty attributes
-    /// (the default, METADATA_UNDEFINED) write no attributes block; pairs given must be METADATA_I2S
-    /// at a version above 0, and other pairs are refused naming them. Whether a key belongs to I2S
-    /// is I2S's check. Nothing is read from the source's own attributes.
-    Attributes      attributes;
-};
-
-// RTM Format_07
-/// An encoder is used once: dispatched from READY, it ends DONE, FAILED or INTERRUPTED.
-enum class EncoderState : std::uint8_t {
-    READY,
-    ACTIVE,
-    DONE,
-    FAILED,
-    INTERRUPTED,
-};
-
-// RTM Format_07
-/// A snapshot of an encode (encoder_progress).
-struct IRIS_EXPORT EncoderProgress {
-    EncoderState          state               = EncoderState::READY;
-    float                 fraction            = 0.f;   ///< tiles written over tiles in the file
-    std::filesystem::path file;                        ///< the .iris file it writes
-    std::string           error;                       ///< why it FAILED, naming the offending value
-    std::uint64_t         resident_bytes      = 0;     ///< tile bytes held now
-    std::uint64_t         peak_resident_bytes = 0;     ///< the most ever held
-    std::uint64_t         memory_budget       = 0;     ///< the budget it keeps to
-};
 } // END IRIS SLIDE NAMESPACE
 #endif /* IrisSlideTypes_h */
