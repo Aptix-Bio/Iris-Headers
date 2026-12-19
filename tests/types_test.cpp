@@ -122,6 +122,17 @@ TEST_CASE("Result: Iris-Headers' own failures name their domain and code", "[Res
     CHECK(refused.message.find("capacity is zero") != std::string::npos);
 }
 
+// RTM Vocabulary_07, Vocabulary_08: a Result carries its code as a number, so a code added between two others would give
+// every consumer's later codes new meanings; the GPU's allocation failure is appended after the kernels' two codes.
+TEST_CASE("Result: Iris-Headers' codes keep their numbers, the GPU's allocation failure appended", "[Result][Vocabulary_07][Vocabulary_08]") {
+    constexpr std::uint32_t SIMD_INVALID_ARGUMENT_CODE  = 6;
+    constexpr std::uint32_t SIMD_ALLOCATION_FAILED_CODE = 7;
+    constexpr std::uint32_t GPU_ALLOCATION_FAILED_CODE  = 8;
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::SIMD_INVALID_ARGUMENT) == SIMD_INVALID_ARGUMENT_CODE);
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::SIMD_ALLOCATION_FAILED) == SIMD_ALLOCATION_FAILED_CODE);
+    CHECK(static_cast<std::uint32_t>(Iris::HeadersError::GPU_ALLOCATION_FAILED) == GPU_ALLOCATION_FAILED_CODE);
+}
+
 TEST_CASE("Result: the codec's failures carry its own domain and code", "[Result]") {
     static_assert(Iris::ResultCode<IrisSlide::SlideError>);
     const Iris::Result result = Iris::Result::failure(Iris::Domain::IRIS_SLIDE,

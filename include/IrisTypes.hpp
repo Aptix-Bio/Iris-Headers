@@ -141,7 +141,8 @@ enum class HeadersError : std::uint32_t {
     MEMORY_SYSTEM_ERROR,
     MEMORY_EXCEPTION,
     SIMD_INVALID_ARGUMENT,      // RTM Vocabulary_07: a kernel refused its arguments, naming the value (Iris-HTJ2K, Iris-Slide)
-    SIMD_ALLOCATION_FAILED,     // RTM Vocabulary_07: a kernel's working memory could not be allocated, or a GPU stage's Vulkan call failed (Iris-HTJ2K, Iris-Slide)
+    SIMD_ALLOCATION_FAILED,     // RTM Vocabulary_07: a kernel's working memory could not be allocated (Iris-HTJ2K, Iris-Slide)
+    GPU_ALLOCATION_FAILED,      // RTM Vocabulary_08: a GPU device's memory or object could not be allocated (Iris-HTJ2K, Iris-Slide)
 };
 /// A project's error enumeration: scoped, and fitting in a Result's 32-bit code.
 template <class Code>
